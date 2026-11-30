@@ -1,0 +1,118 @@
+"""BinoTrade API (FastAPI). Run: uvicorn app.main:app --host 0.0.0.0 --port $PORT"""
+from __future__ import annotations
+
+import hmac
+import logging
+import os
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from .api.deps import RateLimiter, domain_errors
+from .api.v1 import account, admin, broker, education, health, trading
+from .container import build_container
+from .core.config import get_settings
+from .core.db import dispose, init_engine
+from .core.logging_setup import setup_logging
+
+log = logging.getLogger("app")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    s = get_settings()
+    setup_logging(s.log_level)
+    problems = s.production_problems()
+    if problems:
+        raise RuntimeError("unsafe configuration: " + "; ".join(problems))
+    init_engine(s.database_url)
+    c = build_container(s)
+    app.state.container = c
+    redis = None
+    if s.redis_url:
+        try:
+            import redis.asyncio as aioredis
+            redis = aioredis.from_url(s.redis_url)
+            c.redis = redis
+        except Exception as exc:
+            log.warning("redis unavailable (%s): in-process rate limits", type(exc).__name__)
+    app.state.limiter = RateLimiter(redis)
+    bots = None
+    if s.bot_token:
+        from .bot.setup import Bots
+        bots = Bots(c)
+        try:
+            await bots.setup(c)
+            app.state.bot_username = bots.username
+        except Exception as exc:
+            log.error("telegram setup failed: %s", type(exc).__name__)
+    app.state.bots = bots
+    runner = None
+    if os.getenv("RUN_WORKER_IN_API", "true").lower() in ("1", "true", "yes"):
+        from .workers.runner import Runner
+        runner = Runner(c, bots)
+        await runner.start()
+    log.info("%s API started (mode=%s, executor=%s)", s.app_name, c.mode, bool(runner))
+    yield
+    if runner:
+        await runner.stop()
+    if bots:
+        await bots.close()
+    await c.aclose()
+    await dispose()
+
+
+def create_app() -> FastAPI:
+    s = get_settings()
+    app = FastAPI(title=f"{s.app_name} API", version="1.0.0", lifespan=lifespan,
+                  docs_url="/api/docs" if s.debug or os.getenv("EXPOSE_DOCS") == "true" else None,
+                  openapi_url="/api/openapi.json")
+    app.add_middleware(CORSMiddleware, allow_origins=s.cors_list, allow_credentials=False,
+                       allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+                       allow_headers=["Authorization", "Content-Type", "Idempotency-Key"], max_age=600)
+    domain_errors(app)
+
+    from .brokers.binodex.partner_api import PartnerApiError
+
+    @app.exception_handler(PartnerApiError)
+    async def partner_error(_r: Request, exc: PartnerApiError):
+        return JSONResponse({"error": {"code": exc.reason or "partner_error", "message": exc.message}},
+                            status_code=502 if exc.status >= 500 or exc.status == 0 else exc.status)
+
+    @app.exception_handler(Exception)
+    async def unhandled(_r: Request, exc: Exception):
+        log.exception("unhandled error")
+        return JSONResponse({"error": {"code": "internal", "message": "Внутренняя ошибка сервера"}}, status_code=500)
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        resp = await call_next(request)
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("Referrer-Policy", "no-referrer")
+        resp.headers.setdefault("Cache-Control", "no-store")
+        return resp
+
+    for r in (account.router, broker.router, trading.router, education.router, admin.router, health.router):
+        app.include_router(r, prefix="/api/v1")
+
+    @app.post("/telegram/webhook/{which}", include_in_schema=False)
+    async def telegram_webhook(which: str, request: Request):
+        settings = request.app.state.container.settings
+        bots = request.app.state.bots
+        got = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+        if not settings.webhook_secret or not hmac.compare_digest(got, settings.webhook_secret) or bots is None:
+            return JSONResponse({"ok": False}, status_code=403)
+        from aiogram.types import Update
+        bot, dp = (bots.user, bots.user_dp) if which == "user" else (bots.admin, bots.admin_dp)
+        if bot is None:
+            return JSONResponse({"ok": False}, status_code=404)
+        update = Update.model_validate(await request.json(), context={"bot": bot})
+        await dp.feed_update(bot, update)
+        return {"ok": True}
+
+    return app
+
+
+app = create_app()

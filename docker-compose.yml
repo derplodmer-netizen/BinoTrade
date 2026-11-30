@@ -1,0 +1,27 @@
+# Local development: PostgreSQL + Redis + API (with embedded executor) + Mini App.
+# MOCK_MODE=true by default here: no broker account is needed and no real trade is possible.
+services:
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: binotrade, POSTGRES_PASSWORD: binotrade, POSTGRES_DB: binotrade }
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U binotrade"], interval: 5s, retries: 10 }
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+  api:
+    build: ./backend
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://binotrade:binotrade@db:5432/binotrade
+      REDIS_URL: redis://redis:6379/0
+      MOCK_MODE: ${MOCK_MODE:-true}
+    ports: ["8080:8080"]
+    depends_on: { db: { condition: service_healthy }, redis: { condition: service_started } }
+  web:
+    build: { context: ./frontend, args: { VITE_API_URL: "http://localhost:8080" } }
+    environment: { API_ORIGIN: "http://localhost:8080", PORT: "8080" }
+    ports: ["5173:8080"]
+volumes:
+  pgdata:

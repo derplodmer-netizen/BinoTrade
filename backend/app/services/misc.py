@@ -1,0 +1,86 @@
+"""Activity ticker, notifications queue, deposit bonuses."""
+from __future__ import annotations
+
+import logging
+import random
+from datetime import timedelta
+from decimal import Decimal
+
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+from ..core.db import session_scope
+from ..models import ActivityEvent, DepositEvent, Notification, utcnow
+
+log = logging.getLogger("misc")
+
+DEMO_TEMPLATES = [
+    ("signal", "Сформирован сигнал {sym}"),
+    ("session_end", "Демо-сессия завершена"),
+    ("lesson", "Трейдер завершил урок «Что такое экспирация»"),
+    ("session_start", "Запущен AUTO TRADE на демо-счёте"),
+    ("bonus", "Пользователь получил приветственный бонус"),
+]
+DEMO_SYMBOLS = ["EUR/USD", "GBP/USD", "BTC", "USD/JPY", "AUD/CAD"]
+
+
+async def activity_feed(limit: int = 20, with_demo: bool = False) -> list[dict]:
+    """Real events from the database (already anonymised). Demo events, if requested, are clearly marked
+    is_demo=True, never claim profits and never look like a real user."""
+    async with session_scope() as s:
+        rows = (await s.execute(select(ActivityEvent).where(ActivityEvent.created_at > utcnow() - timedelta(days=2))
+                                .order_by(ActivityEvent.id.desc()).limit(limit))).scalars().all()
+    out = [{"id": r.id, "kind": r.kind, "text": r.text, "is_demo": r.is_demo, "at": r.created_at.isoformat()}
+           for r in rows]
+    if with_demo and len(out) < 6:
+        rnd = random.Random(int(utcnow().timestamp()) // 60)
+        for i in range(6 - len(out)):
+            kind, tpl = rnd.choice(DEMO_TEMPLATES)
+            out.append({"id": -(i + 1), "kind": kind, "text": tpl.format(sym=rnd.choice(DEMO_SYMBOLS)),
+                        "is_demo": True, "at": utcnow().isoformat()})
+    return out
+
+
+async def notify(user_id: int, kind: str, text: str, dedupe_key: str, payload: dict | None = None) -> bool:
+    """Queue a Telegram message once per dedupe_key; the worker sends it."""
+    async with session_scope() as s:
+        res = await s.execute(pg_insert(Notification).values(user_id=user_id, kind=kind, text=text,
+                                                             payload=payload or {}, dedupe_key=dedupe_key)
+                              .on_conflict_do_nothing(index_elements=["dedupe_key"]))
+        return bool(res.rowcount)
+
+
+class DepositError(Exception):
+    def __init__(self, code: str, message: str, status: int = 400) -> None:
+        super().__init__(message)
+        self.code, self.message, self.status = code, message, status
+
+
+async def confirm_deposit(c, user_id: int, payment_id: int) -> dict:
+    """The payment id comes from a browser event (untrusted). The payment itself is read from Binodex
+    (GET /broker/user/payments/:id) with the user's own token; tokens are credited once per payment."""
+    if c.accounts is None:
+        raise DepositError("unavailable", "Binodex не подключён", 503)
+    eff = await c.runtime.effective()
+    from ..brokers.binodex.errors import BinoDexError
+    try:
+        token = await c.accounts.access_token(user_id)
+        payment = await c.binodex_client.get_payment(token, payment_id)
+    except BinoDexError as exc:
+        raise DepositError("binodex_error", exc.message, 502) from exc
+    if payment is None:
+        raise DepositError("not_found", "Платёж не найден", 404)
+    ok = payment.get("type") == "deposit" and payment.get("status") == "completed"
+    amount = payment.get("sum")
+    tokens = eff.deposit_bonus_tokens if ok else 0
+    async with session_scope() as s:
+        await s.execute(pg_insert(DepositEvent).values(
+            user_id=user_id, broker="binodex", payment_id=int(payment["id"]),
+            amount=Decimal(str(amount)) if isinstance(amount, (int, float)) else None,
+            status=str(payment.get("status")), tokens=tokens).on_conflict_do_update(
+            index_elements=["broker", "payment_id"], set_={"status": str(payment.get("status"))}))
+    credited = 0
+    if ok and tokens > 0:
+        res = await c.tokens.deposit_bonus(user_id, "binodex", int(payment["id"]), tokens)
+        credited = tokens if res and res.applied else 0
+    return {"confirmed": ok, "status": payment.get("status"), "tokens_credited": credited}

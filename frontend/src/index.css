@@ -1,0 +1,19 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; }
+html, body { background: #0B0C0E; color: #F2F3F5; -webkit-font-smoothing: antialiased; }
+body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
+input[type='number']::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+@keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.ticker { animation: ticker 60s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .ticker { animation: none; } }
+
+.prose-lesson h1, .prose-lesson h2, .prose-lesson h3 { font-weight: 700; margin: 1em 0 0.4em; }
+.prose-lesson p { margin: 0.6em 0; line-height: 1.6; color: #D6D8DC; }
+.prose-lesson li { margin: 0.3em 0 0.3em 1.1em; list-style: disc; color: #D6D8DC; }
+.prose-lesson strong { color: #fff; }

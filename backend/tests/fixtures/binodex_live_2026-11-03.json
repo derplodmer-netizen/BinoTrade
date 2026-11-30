@@ -1,0 +1,191 @@
+{
+  "_source": "Live api.binodex.app/v1, 2026-11-03, public endpoints read via browser (no auth).",
+  "pairs_binary_sample": [
+    {
+      "digits": 5,
+      "id": 24580260,
+      "max_payout": 92,
+      "max_timeframe": 3600,
+      "min_timeframe": 60,
+      "payout": 92,
+      "scheduled_until": 0,
+      "symbol": "EUR/USD",
+      "type": "currency"
+    },
+    {
+      "digits": 5,
+      "id": 1605169136,
+      "is_otc": true,
+      "max_payout": 96,
+      "max_timeframe": 3600,
+      "min_timeframe": 5,
+      "payout": 96,
+      "scheduled_until": 0,
+      "symbol": "EUR/USD",
+      "type": "currency"
+    },
+    {
+      "digits": 2,
+      "id": 561905183,
+      "is_otc": true,
+      "max_payout": 87,
+      "max_timeframe": 3600,
+      "min_timeframe": 5,
+      "payout": 87,
+      "scheduled_until": 0,
+      "symbol": "I:DJI",
+      "type": "index"
+    },
+    {
+      "digits": 2,
+      "id": 210684974,
+      "is_otc": true,
+      "max_payout": 88,
+      "max_timeframe": 3600,
+      "min_timeframe": 5,
+      "payout": 88,
+      "scheduled_until": 0,
+      "symbol": "BTC",
+      "type": "cryptocurrency"
+    }
+  ],
+  "pairs_binary_stats": {
+    "count": 137,
+    "otc": 115,
+    "payout_range": [
+      54,
+      96
+    ],
+    "min_timeframe_values": [
+      60,
+      5
+    ],
+    "max_timeframe_values": [
+      3600
+    ],
+    "scheduled_until_nonzero": 0
+  },
+  "chart_market_1m": [
+    [
+      1793716200000,
+      1.11881,
+      1.11887,
+      1.11875,
+      1.1188
+    ],
+    [
+      1793716260000,
+      1.1188,
+      1.11887,
+      1.1186,
+      1.11886
+    ]
+  ],
+  "chart_otc_5s": [
+    [
+      1793716380000,
+      1.14049,
+      1.14057,
+      1.14046,
+      1.14056
+    ],
+    [
+      1793716385000,
+      1.14056,
+      1.14064,
+      1.14051,
+      1.14064
+    ]
+  ],
+  "errors": {
+    "chart_without_start_time": {
+      "status": 400,
+      "body": {
+        "error": {
+          "details": {},
+          "message": "Validation failed: \"start_time\" (ms epoch) is required"
+        }
+      }
+    },
+    "chart_unknown_asset": {
+      "status": 400,
+      "body": {
+        "error": {
+          "details": {},
+          "message": "Unknown asset"
+        }
+      }
+    },
+    "user_without_token": {
+      "status": 401,
+      "body": {
+        "error": {
+          "details": {},
+          "message": "Authentication failed: Missing bearer token"
+        }
+      }
+    },
+    "user_bad_token": {
+      "status": 401,
+      "body": {
+        "error": {
+          "details": {},
+          "message": "Authentication failed: Invalid token"
+        }
+      }
+    },
+    "refresh_bad_token": {
+      "status": 401,
+      "body": {
+        "error": {
+          "details": {},
+          "message": "Invalid token"
+        }
+      }
+    }
+  },
+  "chart_window_semantics": {
+    "_checked": "live, OTC EUR/USD 1605169136, interval 5s",
+    "start_now_minus_301x5s_limit_302": {
+      "n": 302,
+      "last_is_forming_candle": true,
+      "gaps": 0
+    },
+    "start_now_minus_4x5s_limit_5": {
+      "n": 5,
+      "last_is_forming_candle": true
+    },
+    "limit_1001": {
+      "n": 1001,
+      "gaps": 0
+    },
+    "note": "limit counts forward from start_time: the same start_time 5s later still ends at the old candle"
+  },
+  "final_check_18_45": {
+    "_source": "live api.binodex.app, browser on the owner's computer, no auth",
+    "pairs_total": 137,
+    "otc": 115,
+    "market_without_is_otc_key": 22,
+    "ids_unique": true,
+    "otc_allowing_10s_open": 115,
+    "otc_allowing_10s_payout_ge_85": 32,
+    "chart_5s_window_302": {
+      "n": 302,
+      "last_is_forming": true,
+      "row_len": 5
+    },
+    "user_trades_GET_without_token": {
+      "status": 401,
+      "message": "Authentication failed: Missing bearer token"
+    },
+    "user_trades_POST_without_token": {
+      "status": 401,
+      "message": "Authentication failed: Missing bearer token"
+    },
+    "widget_sessions_POST_without_token": {
+      "status": 401,
+      "message": "Authentication failed: Missing bearer token"
+    },
+    "note": "401 (not 404) confirms that the trade endpoints used by broker-web exist on the live API"
+  }
+}

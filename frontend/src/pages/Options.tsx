@@ -1,0 +1,85 @@
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { AccountBar } from '../components/AccountBar'
+import { type Asset, AssetPicker } from '../components/AssetPicker'
+import { AutoTradePanel } from '../components/AutoTradePanel'
+import { BrokerLink } from '../components/BrokerLink'
+import { CandleChart, type CandleRow } from '../components/Chart'
+import { SignalPanel } from '../components/SignalPanel'
+import { Badge, Card, Disabled, ErrorState, Loading, SectionTitle, Segmented } from '../components/ui'
+import { api } from '../lib/api'
+import { expiryLabel, price } from '../lib/format'
+import { useConfig, useMe } from '../lib/hooks'
+
+function AssetChart({ asset }: { asset: Asset }) {
+  const q = useQuery({
+    queryKey: ['candles', asset.asset_id],
+    queryFn: () => api<{ candles: CandleRow[] }>(`/market/candles?asset_id=${asset.asset_id}&interval=1m&limit=90`),
+    refetchInterval: 5000,
+  })
+  const last = q.data?.candles.at(-1)
+  return (
+    <Card className="p-3">
+      <div className="mb-2 flex items-center justify-between px-1">
+        <div className="flex items-center gap-2">
+          <span className="font-semibold">{asset.symbol}</span>
+          <Badge className="bg-card2 text-muted">{asset.is_otc ? 'OTC' : 'OFFICIAL'}</Badge>
+          <span className="text-[12px] text-muted">1m</span>
+        </div>
+        <div className="text-right">
+          <div className="font-mono text-[15px] font-semibold">{last ? price(last[4]) : '—'}</div>
+          <div className="text-[11px] text-profit">выплата {asset.payout ?? '—'}%</div>
+        </div>
+      </div>
+      {q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : <CandleChart candles={q.data?.candles ?? []} />}
+    </Card>
+  )
+}
+
+export default function OptionsPage() {
+  const me = useMe()
+  const cfg = useConfig()
+  const [mode, setMode] = useState<'signal' | 'auto'>('signal')
+  const [expiry, setExpiry] = useState<number | null>(null)
+  const [assetId, setAssetId] = useState<number | null>(null)
+  const [asset, setAsset] = useState<Asset | null>(null)
+
+  useEffect(() => {
+    if (cfg.data && expiry === null) setExpiry(cfg.data.default_expiry)
+  }, [cfg.data, expiry])
+
+  if (me.isLoading || cfg.isLoading) return <Loading />
+  if (me.isError) return <ErrorState error={me.error} onRetry={() => me.refetch()} />
+  if (cfg.isError) return <ErrorState error={cfg.error} onRetry={() => cfg.refetch()} />
+  const m = me.data!
+  const c = cfg.data!
+  const exp = expiry ?? c.default_expiry
+
+  if (m.app.mode === 'none') {
+    return <Disabled title="Торговля недоступна" text="Брокер ещё не подключён к серверу BinoTrade. Обучение и профиль работают." />
+  }
+  const needLink = m.app.mode === 'binodex' && (!m.broker.linked || m.broker.status === 'relink_required')
+
+  return (
+    <div className="space-y-3">
+      <AccountBar me={m} />
+      {needLink && <BrokerLink compact />}
+
+      <Segmented value={mode} onChange={setMode} options={[
+        { value: 'signal', label: 'SIGNAL MODE' }, { value: 'auto', label: 'AUTO TRADE' }]} />
+
+      <SectionTitle right={<span className="text-[11px] text-muted">мин. выплата {c.min_payout}%</span>}>Инструмент</SectionTitle>
+      <AssetPicker expiry={exp} selected={assetId} onSelect={(id, a) => { setAssetId(id); setAsset(a ?? null) }} />
+      {asset && assetId !== null && <AssetChart asset={asset} />}
+
+      <SectionTitle>Экспирация</SectionTitle>
+      <Segmented value={exp} onChange={(v) => setExpiry(v)}
+        options={c.expiries.map((e) => ({ value: e, label: expiryLabel(e), disabled: asset ? e < asset.min_expiry || e > asset.max_expiry : false }))} />
+
+      <SectionTitle>{mode === 'signal' ? 'Signal Mode' : 'Auto Trade'}</SectionTitle>
+      {mode === 'signal'
+        ? <SignalPanel assetId={assetId} expiry={exp} enabled={c.signal_mode} cost={m.app.features.signal_token_cost} />
+        : <AutoTradePanel cfg={c} assetId={assetId} expiry={exp} enabled={c.auto_trading} killSwitch={m.kill_switch} />}
+    </div>
+  )
+}

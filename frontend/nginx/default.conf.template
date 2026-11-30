@@ -1,0 +1,15 @@
+# Static Mini App. CSP follows the Binodex Broker API doc (Pay SDK: frame/connect/font sources for both
+# Binodex domains and Onramper) plus Telegram and YouTube (nocookie embeds only).
+server {
+  listen ${PORT};
+  root /usr/share/nginx/html;
+  index index.html;
+  server_tokens off;
+
+  add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' https://binodex.app https://binrus.org; connect-src 'self' ${API_ORIGIN} https://api.binodex.app https://api.binrus.org; frame-src https://binodex.app https://binrus.org https://*.onramper.com https://www.youtube-nocookie.com; media-src 'self' https:; frame-ancestors https://web.telegram.org https://*.telegram.org 'self'; base-uri 'none'; form-action 'self'" always;
+  add_header X-Content-Type-Options nosniff always;
+  add_header Referrer-Policy strict-origin-when-cross-origin always;
+
+  location /assets/ { expires 30d; add_header Cache-Control "public, immutable"; try_files $uri =404; }
+  location / { add_header Cache-Control "no-cache"; try_files $uri /index.html; }
+}
