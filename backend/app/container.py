@@ -80,7 +80,7 @@ def build_container(settings: Settings) -> Container:
     partner = PartnerApiClient(settings.binodex_partner_api_key, settings.binodex_partner_api_url,
                                settings.binodex_platform_url) if settings.binodex_partner_api_key else None
     accounts = BrokerAccountService(client, TokenCipher(settings.encryption_keys), settings.binodex_partner_code,
-                                    require_partner_client=settings.binodex_require_partner_client,
+                                    require_partner_client=settings.require_partner,
                                     partner_api=partner)
     catalog = OtcCatalog(client, settings.default_expiry, settings.min_asset_payout,
                          settings.binodex_pairs_refresh_sec, allow_market=settings.binodex_allow_market_pairs)

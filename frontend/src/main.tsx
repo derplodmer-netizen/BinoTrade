@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createHashRouter, Navigate, RouterProvider } from 'react-router-dom'
@@ -16,7 +16,13 @@ import ProfilePage from './pages/Profile'
 
 initTelegram()
 
-const queryClient = new QueryClient({
+const queryClient: QueryClient = new QueryClient({
+  // The server answers registration_required when access is not granted: refresh the profile to show onboarding.
+  queryCache: new QueryCache({
+    onError: (err) => {
+      if (err instanceof ApiError && err.code === 'registration_required') queryClient.invalidateQueries({ queryKey: ['me'] })
+    },
+  }),
   defaultOptions: {
     queries: {
       retry: (count, err) => !(err instanceof ApiError && err.status >= 400 && err.status < 500) && count < 2,

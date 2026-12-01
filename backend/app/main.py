@@ -1,6 +1,7 @@
 """BinoTrade API (FastAPI). Run: uvicorn app.main:app --host 0.0.0.0 --port $PORT"""
 from __future__ import annotations
 
+import asyncio
 import hmac
 import logging
 import os
@@ -42,12 +43,10 @@ async def lifespan(app: FastAPI):
     bots = None
     if s.bot_token:
         from .bot.setup import Bots
+        from .bot.setup import setup_in_background
         bots = Bots(c)
-        try:
-            await bots.setup(c)
-            app.state.bot_username = bots.username
-        except Exception as exc:
-            log.error("telegram setup failed: %s", type(exc).__name__)
+        app.state.bot_username = None
+        app.state.tg_setup = asyncio.create_task(setup_in_background(c, bots, app.state))
     app.state.bots = bots
     runner = None
     if os.getenv("RUN_WORKER_IN_API", "true").lower() in ("1", "true", "yes"):
@@ -56,6 +55,9 @@ async def lifespan(app: FastAPI):
         await runner.start()
     log.info("%s API started (mode=%s, executor=%s)", s.app_name, c.mode, bool(runner))
     yield
+    task = getattr(app.state, "tg_setup", None)
+    if task is not None and not task.done():
+        task.cancel()
     if runner:
         await runner.stop()
     if bots:

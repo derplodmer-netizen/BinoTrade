@@ -212,3 +212,20 @@ def test_referral_and_deposit_bonus_rules():
     assert run(svc.deposit_bonus(6, "binodex", 84021, 20)).applied
     assert not run(svc.deposit_bonus(6, "binodex", 84021, 20)).applied
     assert run(svc.balance(5)) == 50 and run(svc.balance(6)) == 20
+
+
+# ------------------------------------------------------------------ referral-only access
+def test_access_requires_partner_registration():
+    from app.core.access import decide
+    base = dict(required=True, mock_mode=False, role="USER")
+    assert decide(**base, linked=False, is_partner_client=None).reason == "not_linked"
+    assert decide(**base, linked=True, is_partner_client=False).reason == "not_partner"
+    assert decide(**base, linked=True, is_partner_client=None).reason == "not_partner"   # unknown never grants
+    assert decide(**base, linked=True, is_partner_client=True).granted
+
+
+def test_access_exemptions():
+    from app.core.access import decide
+    assert decide(required=True, mock_mode=False, role="ADMIN", linked=False, is_partner_client=None).granted
+    assert decide(required=True, mock_mode=True, role="USER", linked=False, is_partner_client=None).granted
+    assert decide(required=False, mock_mode=False, role="USER", linked=False, is_partner_client=None).granted

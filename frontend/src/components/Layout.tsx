@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { BarChart3, BookOpen, CandlestickChart, Coins, Globe2, LineChart, UserRound, WifiOff } from 'lucide-react'
 import { useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useMe, useOnline } from '../lib/hooks'
 import { haptic } from '../lib/telegram'
 import { useApp } from '../store/app'
-import { AccountBadge, Button, Input } from './ui'
+import { Onboarding } from './Onboarding'
+import { AccountBadge, Button, Input, Loading } from './ui'
 
 function PromptModal() {
   const prompt = useApp((s) => s.prompt)
@@ -88,6 +89,10 @@ export function Header() {
 export function Layout() {
   const online = useOnline()
   const toast = useApp((s) => s.toast)
+  const me = useMe()
+  const loc = useLocation()
+  // Referral-only access (decided by the server). Admin routes stay reachable; the server checks roles there.
+  const locked = me.data ? !me.data.access.granted && !loc.pathname.startsWith('/admin') : false
   return (
     <div className="mx-auto flex min-h-[100dvh] max-w-[720px] flex-col">
       <Header />
@@ -97,9 +102,9 @@ export function Layout() {
         </div>
       )}
       <main className="flex-1 px-4 pb-36 pt-3">
-        <Outlet />
+        {me.isLoading ? <Loading /> : locked && me.data ? <Onboarding me={me.data} /> : <Outlet />}
       </main>
-      <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[720px]" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      {!locked && <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[720px]" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         <Ticker />
         <nav className="grid grid-cols-4 border-t border-line bg-card/95 backdrop-blur">
           {TABS.map(({ to, label, Icon }) => (
@@ -114,7 +119,7 @@ export function Layout() {
             </NavLink>
           ))}
         </nav>
-      </div>
+      </div>}
       <PromptModal />
       {toast && (
         <div className={`fixed left-1/2 top-16 z-50 w-[92%] max-w-[480px] -translate-x-1/2 rounded-xl px-4 py-3 text-[14px] shadow-lg

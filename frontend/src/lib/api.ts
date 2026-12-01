@@ -19,13 +19,23 @@ async function authenticate(): Promise<void> {
   const data = initData()
   if (!data && !DEV_AUTH) throw new ApiError('no_telegram', 'Открой BinoTrade из Telegram', 401)
   // DEV_AUTH: local browser testing against a backend with DEBUG=true, DEV_USER_ID and no BOT_TOKEN.
-  const res = await fetch(`${BASE}/api/v1/auth/${data ? 'telegram' : 'dev'}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data ? { init_data: data } : {}),
-  })
-  const body = await res.json().catch(() => ({}))
-  if (!res.ok) throw new ApiError(body?.error?.code ?? 'auth_failed', body?.error?.message ?? 'Ошибка авторизации', res.status)
+  let res: Response
+  try {
+    res = await fetch(`${BASE}/api/v1/auth/${data ? 'telegram' : 'dev'}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data ? { init_data: data } : {}),
+    })
+  } catch {
+    throw new ApiError('network', 'Не удалось связаться с сервером BinoTrade. Проверьте интернет и попробуйте ещё раз.', 0)
+  }
+  const body = await res.json().catch(() => null)
+  if (!res.ok || !body?.token) {
+    if (body?.error) throw new ApiError(body.error.code ?? 'auth_failed', body.error.message ?? 'Ошибка авторизации', res.status)
+    // Not our backend's JSON: the request did not reach the API (wrong API_ORIGIN, API service down or restarting).
+    throw new ApiError('api_unreachable', `Сервер BinoTrade недоступен (HTTP ${res.status}). Проверьте, что сервис API `
+      + 'запущен и что у сервиса web задан API_ORIGIN.', res.status)
+  }
   token = body.token
   expiresAt = body.expires_at * 1000
 }
@@ -62,9 +72,10 @@ export async function api<T = any>(path: string, opts: Opts = {}): Promise<T> {
     token = null
     return api<T>(path, { ...opts, retried: true })
   }
-  const body = await res.json().catch(() => ({}))
+  const body = await res.json().catch(() => null)
   if (!res.ok) {
-    const e = body?.error ?? {}
+    const e = body?.error
+    if (!e) throw new ApiError('api_unreachable', `Сервер BinoTrade недоступен (HTTP ${res.status})`, res.status)
     throw new ApiError(e.code ?? 'error', e.message ?? `Ошибка ${res.status}`, res.status, e.details)
   }
   return body as T
