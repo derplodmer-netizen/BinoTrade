@@ -92,8 +92,16 @@ def create_app() -> FastAPI:
     async def security_headers(request: Request, call_next):
         resp = await call_next(request)
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
-        resp.headers.setdefault("Referrer-Policy", "no-referrer")
-        resp.headers.setdefault("Cache-Control", "no-store")
+        path = request.url.path
+        if path.startswith("/api/") or path.startswith("/telegram/"):
+            resp.headers.setdefault("Referrer-Policy", "no-referrer")
+            resp.headers.setdefault("Cache-Control", "no-store")
+        else:
+            # Mini App pages (single-service mode). CSP per the Binodex Broker API doc + Telegram + YouTube.
+            resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+            resp.headers.setdefault("Cache-Control", "public, max-age=604800, immutable" if path.startswith("/assets/")
+                                    else "no-cache")
+            resp.headers.setdefault("Content-Security-Policy", MINIAPP_CSP)
         return resp
 
     for r in (account.router, broker.router, trading.router, education.router, admin.router, health.router):
@@ -114,7 +122,21 @@ def create_app() -> FastAPI:
         await dp.feed_update(bot, update)
         return {"ok": True}
 
+    # Single-service mode: the built Mini App (STATIC_DIR) is served from the same domain as the API.
+    static_dir = os.getenv("STATIC_DIR", "")
+    if static_dir and os.path.isfile(os.path.join(static_dir, "index.html")):
+        from fastapi.staticfiles import StaticFiles
+        app.mount("/", StaticFiles(directory=static_dir, html=True), name="miniapp")
+        log.info("serving Mini App from %s", static_dir)
+
     return app
 
+
+MINIAPP_CSP = ("default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; "
+               "img-src 'self' data: https:; font-src 'self' https://binodex.app https://binrus.org; "
+               "connect-src 'self' https://api.binodex.app https://api.binrus.org; "
+               "frame-src https://binodex.app https://binrus.org https://*.onramper.com https://www.youtube-nocookie.com; "
+               "media-src 'self' https:; frame-ancestors https://web.telegram.org https://*.telegram.org 'self'; "
+               "base-uri 'none'; form-action 'self'")
 
 app = create_app()

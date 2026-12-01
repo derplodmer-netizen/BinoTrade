@@ -79,13 +79,32 @@ async def _tg_call(fn, *args, attempts: int = 5, **kwargs):
 
 
 async def _ensure_webhook(bot: Bot, url: str, secret: str, updates) -> None:
+    """Telegram does not report the secret back, so a fingerprint of (bot, url, secret, updates) is stored in the
+    database: the webhook is re-registered whenever any of them changed (e.g. a new WEBHOOK_SECRET), and left
+    alone on plain restarts (no flood control)."""
+    import hashlib
+
+    from ..core.db import session_scope
+    from ..models import SystemSetting
+    fp = hashlib.sha256(f"{bot.id}|{url}|{secret}|{sorted(updates or [])}".encode()).hexdigest()[:32]
+    key = f"_tg_webhook_{bot.id}"
+    async with session_scope() as s:
+        row = await s.get(SystemSetting, key)
+        stored = (row.value or {}).get("v") if row else None
     info = await _tg_call(bot.get_webhook_info)
-    if info.url == url and not info.last_error_message:
+    if info.last_error_message:
+        log.warning("telegram webhook last error: %s (pending updates: %s)", info.last_error_message,
+                    info.pending_update_count)
+    if info.url == url and stored == fp and not info.last_error_message:
         log.info("telegram webhook already set: %s", url)
         return
-    if info.last_error_message:
-        log.warning("telegram webhook last error: %s", info.last_error_message)
     await _tg_call(bot.set_webhook, url, secret_token=secret or None, allowed_updates=updates)
+    async with session_scope() as s:
+        row = await s.get(SystemSetting, key)
+        if row is None:
+            s.add(SystemSetting(key=key, value={"v": fp}))
+        else:
+            row.value = {"v": fp}
     log.info("telegram webhook set: %s", url)
 
 
