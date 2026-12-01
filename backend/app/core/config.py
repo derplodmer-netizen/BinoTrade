@@ -151,6 +151,8 @@ class Settings(BaseSettings):
         if self.access_requires_referral and self.binodex_configured and not self.mock_mode:
             if not self.binodex_ref_link.startswith("https://"):
                 out.append("BINODEX_REF_LINK (https://...) is required when ACCESS_REQUIRES_REFERRAL=true")
+        if self.bot_token and self.webhook_url and not self.webhook_secret:
+            out.append("WEBHOOK_SECRET is required with WEBHOOK_URL (without it every Telegram update is refused)")
         if self.dev_user_id and self.bot_token:
             out.append("DEV_USER_ID must not be set together with BOT_TOKEN")
         if self.dev_user_id and not self.debug:

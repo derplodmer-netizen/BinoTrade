@@ -1,5 +1,13 @@
 # Развёртывание BinoTrade на Railway
 
+## Простой вариант: один сервис (рекомендуется)
+Backend сам отдаёт Mini App, всё на одном домене.
+1. Сервис из репозитория → Settings → **Root Directory: пусто** (корень репозитория). Railway возьмёт корневые `Dockerfile` и `railway.json`.
+2. Variables: `WEBAPP_URL=https://<домен сервиса>/` и `WEBHOOK_URL=https://<домен сервиса>` (один и тот же домен), `WEBHOOK_SECRET` обязателен.
+3. @BotFather → Configure Mini App → URL = `WEBAPP_URL`.
+Отдельный сервис `web` и `API_ORIGIN` в этом варианте не нужны. Ниже описан вариант с двумя сервисами.
+
+
 Минимальная схема — **3 сервиса**: PostgreSQL, `api` (backend + исполнитель сделок + бот), `web` (Mini App).
 Redis и отдельный `worker` — по желанию.
 
