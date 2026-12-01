@@ -40,28 +40,68 @@ class Bots:
         self.username: str | None = None
 
     async def setup(self, c) -> None:
+        """Idempotent and flood-safe: the webhook is (re)set only when Telegram reports a different URL, so
+        frequent restarts on Railway do not hit Telegram's rate limit. Each call honours retry_after."""
         s = c.settings
-        me = await self.user.get_me()
+        me = await _tg_call(self.user.get_me)
         self.username = me.username
-        if s.webapp_url:
-            try:
-                await self.user.set_chat_menu_button(menu_button=MenuButtonWebApp(
-                    text=s.app_name, web_app=WebAppInfo(url=s.webapp_url.rstrip("/") + "/")))
-            except Exception as exc:
-                log.warning("menu button: %s", exc)
         if s.webhook_url:
             base = s.webhook_url.rstrip("/")
-            await self.user.set_webhook(base + USER_WEBHOOK_PATH, secret_token=s.webhook_secret or None,
-                                        allowed_updates=self.user_dp.resolve_used_update_types())
+            await _ensure_webhook(self.user, base + USER_WEBHOOK_PATH, s.webhook_secret,
+                                  self.user_dp.resolve_used_update_types())
             if self.admin:
-                await self.admin.set_webhook(base + ADMIN_WEBHOOK_PATH, secret_token=s.webhook_secret or None,
-                                             allowed_updates=self.admin_dp.resolve_used_update_types())
-            log.info("telegram webhook set for @%s", self.username)
+                await _ensure_webhook(self.admin, base + ADMIN_WEBHOOK_PATH, s.webhook_secret,
+                                      self.admin_dp.resolve_used_update_types())
+        if s.webapp_url:
+            try:
+                await _tg_call(self.user.set_chat_menu_button, menu_button=MenuButtonWebApp(
+                    text=s.app_name, web_app=WebAppInfo(url=s.webapp_url.rstrip("/") + "/")))
+            except Exception as exc:
+                log.warning("menu button: %s", type(exc).__name__)
+        log.info("telegram ready: @%s", self.username)
 
     async def close(self) -> None:
         for b in (self.user, self.admin):
             if b is not None:
                 await b.session.close()
+
+
+async def _tg_call(fn, *args, attempts: int = 5, **kwargs):
+    import asyncio
+    for i in range(attempts):
+        try:
+            return await fn(*args, **kwargs)
+        except TelegramRetryAfter as exc:
+            if i == attempts - 1:
+                raise
+            log.info("telegram flood control: waiting %ss", exc.retry_after)
+            await asyncio.sleep(min(int(exc.retry_after) + 1, 120))
+
+
+async def _ensure_webhook(bot: Bot, url: str, secret: str, updates) -> None:
+    info = await _tg_call(bot.get_webhook_info)
+    if info.url == url and not info.last_error_message:
+        log.info("telegram webhook already set: %s", url)
+        return
+    if info.last_error_message:
+        log.warning("telegram webhook last error: %s", info.last_error_message)
+    await _tg_call(bot.set_webhook, url, secret_token=secret or None, allowed_updates=updates)
+    log.info("telegram webhook set: %s", url)
+
+
+async def setup_in_background(c, bots: "Bots", app_state) -> None:
+    """Never blocks API startup; retries until Telegram accepts (up to ~30 min)."""
+    import asyncio
+    delay = 5
+    for _ in range(30):
+        try:
+            await bots.setup(c)
+            app_state.bot_username = bots.username
+            return
+        except Exception as exc:
+            log.error("telegram setup failed (%s), retry in %ss", type(exc).__name__, delay)
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, 120)
 
 
 def open_app_keyboard(c, route: str = "", text: str | None = None) -> InlineKeyboardMarkup | None:
