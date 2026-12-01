@@ -185,15 +185,22 @@ class BrokerAccountService:
             raise classify_login_error(exc) from exc
         if broker_user.id != result.user.id:
             raise BinoDexBadResponse("login user id does not match /broker/user id")
-        partner = result.user.is_partner_client
-        if self.partner_api is not None and getattr(self.partner_api, "configured", False):
+        login_flag = result.user.is_partner_client
+        partner = login_flag
+        api_result = "not_configured"
+        if not partner and self.partner_api is not None and getattr(self.partner_api, "configured", False):
             try:
-                partner = partner or (await self.partner_api.trader(result.user.id)) is not None
+                partner = (await self.partner_api.trader(result.user.id)) is not None
+                api_result = "ours" if partner else "not_ours"
             except Exception as exc:      # Partner API is optional; never block linking on its outage
-                log.info("partner attribution check failed: %s", type(exc).__name__)
-        if self.require_partner_client and not partner:
-            raise AccountError("not_partner_client", "Этот аккаунт Binodex зарегистрирован не по ссылке BinoTrade. "
-                                                     "Создай новый аккаунт через BinoTrade или обратись в поддержку.", 403)
+                api_result = f"error:{type(exc).__name__}:{getattr(exc, 'status', '')}"
+        elif partner:
+            api_result = "skipped"
+        # One line per link attempt, so "nobody gets in" can be diagnosed from the logs.
+        log.info("binodex link: trader_id=%s method=%s is_partner_client(login)=%s partner_api=%s -> partner=%s",
+                 result.user.id, method, login_flag, api_result, bool(partner))
+        # The account is stored either way; access to the app is decided by core.access (role exemptions apply,
+        # the onboarding screen explains "not_partner"). Re-linking re-runs this check.
 
         async with self._lock(user_id):
             async with session_scope() as s:
