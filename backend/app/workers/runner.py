@@ -171,10 +171,15 @@ class Runner:
         eff = await self.c.runtime.effective()
         if not eff.signal_mode_enabled or self.c.market is None or eff.global_kill_switch:
             return
+        from ..models import BrokerAccount
+        q = (select(UserSettings.user_id).join(User, User.id == UserSettings.user_id)
+             .where(UserSettings.signal_alerts.is_(True), User.is_blocked.is_(False), User.bot_blocked.is_(False)))
+        if self.c.settings.access_requires_referral and not self.c.settings.mock_mode:
+            # referral-only access: alerts go only to users registered through the partner link
+            q = q.join(BrokerAccount, (BrokerAccount.user_id == User.id) & (BrokerAccount.broker == "binodex")) \
+                 .where(BrokerAccount.is_partner_client.is_(True))
         async with session_scope() as s:
-            users = list((await s.execute(select(UserSettings.user_id).join(User, User.id == UserSettings.user_id)
-                                          .where(UserSettings.signal_alerts.is_(True), User.is_blocked.is_(False),
-                                                 User.bot_blocked.is_(False)))).scalars())
+            users = list((await s.execute(q)).scalars())
         if not users:
             return
         from ..trading.scanner import AssetScanner, filter_assets

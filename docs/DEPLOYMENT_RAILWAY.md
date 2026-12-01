@@ -19,6 +19,7 @@ New → Database → Redis → в `api`: `REDIS_URL=${{Redis.REDIS_URL}}`. Ну�
 - `BOT_TOKEN`, `OWNER_TELEGRAM_ID`, `WEBHOOK_SECRET` (случайная строка), `JWT_SECRET` (≥ 32 символов);
 - `WEBAPP_URL` и `WEBHOOK_URL` — после шага 7, когда появятся домены;
 - для Binodex: `BINODEX_CLIENT_ID`, `BINODEX_CLIENT_SECRET`, `BINODEX_TOKEN_KEY`;
+- реферальный доступ: `BINODEX_REF_LINK` (ваша ссылка Binodex) и `ACCESS_REQUIRES_REFERRAL=true` (по умолчанию). Чтобы новые e-mail, зарегистрированные через вход по коду, тоже закреплялись за вами, задайте `BINODEX_PARTNER_CODE`;
 - для теста без брокера: `MOCK_MODE=true`.
 
 Генерация секретов:
@@ -34,7 +35,8 @@ Deploy запускается сам. `start.sh` выполняет `alembic upg
 
 ## 6. Deploy frontend
 New → GitHub Repo (тот же) → сервис `web`, Root Directory `frontend`.
-Variables: `VITE_API_URL=https://<домен api>` (используется при сборке) и `API_ORIGIN=https://<домен api>` (CSP). После изменения `VITE_API_URL` нужен redeploy.
+Variables: только `API_ORIGIN=https://<домен api>` — **без слеша в конце**. Mini App обращается к `/api/...` на своём домене, а nginx пересылает запросы на backend, поэтому CORS не нужен. `VITE_API_URL` оставьте пустым.
+Если `API_ORIGIN` не задан, сервис `web` не запустится и напишет об этом в логах.
 
 ## 7. Домены
 У каждого сервиса: Settings → Networking → **Generate Domain** (или свой домен). Затем в `api`:
@@ -54,7 +56,8 @@ Binodex (кабинет Broker API → клиент):
 - **IP без лимитов**: Railway по умолчанию выходит в интернет с меняющихся адресов. Лимит Binodex считается по IP, поэтому при росте пользователей включите Static Outbound IPs (Railway Pro) и внесите адрес в кабинет. Лимит сделок 10 за 5 с на пользователя не снимается никогда.
 
 ## 10. Проверка
-1. `/start` в боте → приветствие и 4 кнопки.
+1. `/start` в боте → приветствие. Новый пользователь видит кнопки «Регистрация в Binodex» (ваша ссылка) и «Подключить аккаунт».
+1a. Подключение аккаунта, зарегистрированного **не** по ссылке, отклоняется; по ссылке — приложение открывается полностью.
 2. «Открыть BinoTrade» → вход без ошибок, вкладки OPTIONS / FUTURES / FOREX / EDUCATION.
 3. Профиль → подключение Binodex по коду из письма → балансы DEMO/REAL раздельно.
 4. OPTIONS → «Проанализировать рынок» → сигнал или список причин, почему сигнала нет.
@@ -73,7 +76,8 @@ Binodex (кабинет Broker API → клиент):
 | `unsafe configuration` при старте | нет `JWT_SECRET` / `BINODEX_TOKEN_KEY`, `DEV_USER_ID` вместе с `BOT_TOKEN`, `BINODEX_MODE` не `demo` |
 | Бот молчит | `getWebhookInfo`: неверный `WEBHOOK_URL`, пустой `WEBHOOK_SECRET` (вебхук отвечает 403) |
 | Mini App: «Авторизация Telegram не пройдена» | `BOT_TOKEN` api не совпадает с ботом, который открыл приложение; неправильные часы не влияют — проверка по подписи |
-| CORS-ошибки | `WEBAPP_URL` api должен совпадать с доменом web; или задайте `CORS_ORIGINS` |
+| «Сервер BinoTrade недоступен (HTTP 502/503/404)» в Mini App | сервис `api` не запущен (логи: `unsafe configuration`) или неверный `API_ORIGIN` у `web` |
+| CORS-ошибки | только если задан `VITE_API_URL`: тогда `WEBAPP_URL` api должен совпадать с доменом web |
 | Платёжная форма не открывается | домен web не добавлен в origins клиента Binodex; `API_ORIGIN` не задан (CSP) |
 | «Торговля через API ещё не включена Binodex» | доступ к торговле выдаёт команда Binodex (403 `{field: trading}`) |
 | Сессия остановлена «Брокер не подтвердил сделку» | ответ потерян; сверка идёт каждые 30 с, повторно сделка не отправляется |

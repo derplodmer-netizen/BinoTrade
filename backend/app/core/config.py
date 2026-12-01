@@ -90,6 +90,9 @@ class Settings(BaseSettings):
     binodex_partner_api_url: str = "https://api.binopartner.com/v1"
     binodex_oauth_redirect_uri: str = ""         # e.g. https://api.example.com/api/v1/broker/oauth/callback
     binodex_require_partner_client: bool = False
+    # Referral-only access: the app opens only for users registered in Binodex through this link.
+    binodex_ref_link: str = ""                   # e.g. https://binodex.app?r=ABC123 (Partner API -> /ref)
+    access_requires_referral: bool = True
     binodex_mode: str = "demo"                   # legacy switch; only "demo" accepted, REAL uses BINODEX_REAL_TRADING
     binodex_real_trading: bool = False
     binodex_real_users: str = ""
@@ -137,9 +140,17 @@ class Settings(BaseSettings):
             return [f"{u.scheme}://{u.netloc}"]
         return []
 
+    @property
+    def require_partner(self) -> bool:
+        """Linking a Binodex account that is not attributed to the partner is refused."""
+        return self.binodex_require_partner_client or (self.access_requires_referral and not self.mock_mode)
+
     def production_problems(self) -> list[str]:
         """Refuse to start with unsafe combinations (checked at startup)."""
         out = []
+        if self.access_requires_referral and self.binodex_configured and not self.mock_mode:
+            if not self.binodex_ref_link.startswith("https://"):
+                out.append("BINODEX_REF_LINK (https://...) is required when ACCESS_REQUIRES_REFERRAL=true")
         if self.dev_user_id and self.bot_token:
             out.append("DEV_USER_ID must not be set together with BOT_TOKEN")
         if self.dev_user_id and not self.debug:

@@ -102,6 +102,26 @@ async def current_user(request: Request, authorization: str = Header(default="")
     return Principal(u, await role_of(u.id, s.owner_telegram_id))
 
 
+async def access_of(c, p: Principal):
+    """Referral-only access decision for this user (see core/access.py)."""
+    from ..core.access import decide
+    from ..models import BrokerAccount
+    s = c.settings
+    async with session_scope() as db:
+        acc = await db.get(BrokerAccount, (p.user.id, "binodex"))
+    return decide(required=s.access_requires_referral, mock_mode=s.mock_mode, role=p.role, linked=acc is not None,
+                  is_partner_client=acc.is_partner_client if acc else None)
+
+
+async def member(request: Request, p: Principal = Depends(current_user)) -> Principal:
+    """current_user + referral-only access. Every product route uses it; only sign-in, profile, broker linking,
+    health and the role-checked admin routes do not."""
+    a = await access_of(request.app.state.container, p)
+    if not a.granted:
+        raise ApiError("registration_required", a.message, 403, details=[a.reason])
+    return p
+
+
 def require(permission: str):
     async def dep(p: Principal = Depends(current_user)) -> Principal:
         if not can(p.role, permission):
@@ -148,8 +168,8 @@ class RateLimiter:
         return True
 
 
-def rate_limited(group: str, spec: str | None = None):
-    async def dep(request: Request, p: Principal = Depends(current_user)) -> Principal:
+def rate_limited(group: str, spec: str | None = None, gated: bool = True):
+    async def dep(request: Request, p: Principal = Depends(member if gated else current_user)) -> Principal:
         c = request.app.state.container
         limit, window = parse_rate(spec or c.settings.rate_limit)
         if not await request.app.state.limiter.hit(f"{group}:{p.user.id}", limit, window):

@@ -86,7 +86,9 @@
 | `BINODEX_PLATFORM_URL` | нет | нет | `https://binodex.app` | Платформа (OAuth, запасной iframe оплаты) |
 | `BINODEX_TOKEN_KEY` | для Binodex | **да** | — | Fernet-ключ токенов пользователей; ротация `NEW,OLD`. Потеря ключа = все переподключаются |
 | `BINODEX_PARTNER_CODE` | нет | нет | пусто | `partner_code` при входе по коду (закрепление новых пользователей) |
-| `BINODEX_REQUIRE_PARTNER_CLIENT` | нет | нет | `false` | Подключать только аккаунты, закреплённые за партнёром |
+| `BINODEX_REF_LINK` | да* | нет | пусто | **Реферальная ссылка Binodex** (из кабинета или Partner API `/ref`). Пользователи регистрируются по ней; показывается в боте и в Mini App. *Обязательна при `ACCESS_REQUIRES_REFERRAL=true`, иначе сервер не стартует |
+| `ACCESS_REQUIRES_REFERRAL` | нет | нет | `true` | **Доступ только по реферальной регистрации.** Приложение открывается, лишь когда подключённый аккаунт Binodex закреплён за партнёром (`is_partner_client` при входе или Partner API). Аккаунты не по ссылке не подключаются. Исключения: OWNER/ADMIN/SUPPORT и `MOCK_MODE` |
+| `BINODEX_REQUIRE_PARTNER_CLIENT` | нет | нет | `false` | Устаревший выключатель того же правила для подключения; при `ACCESS_REQUIRES_REFERRAL=true` уже действует |
 | `BINODEX_OAUTH_REDIRECT_URI` | нет | нет | пусто | `https://<api>/api/v1/broker/binodex/oauth/callback`; добавить в redirect_uris клиента |
 | `BINODEX_MODE` | нет | нет | `demo` | Устаревший выключатель, принимается только `demo` |
 | `BINODEX_REAL_TRADING` | нет | нет | `false` | Реальная торговля через API (нужен доступ к торговле от Binodex) |
@@ -106,6 +108,6 @@
 
 | Переменная | Где | Назначение |
 |---|---|---|
-| `VITE_API_URL` | build arg фронтенда | Публичный адрес backend без слеша в конце |
-| `API_ORIGIN` | runtime фронтенда | Тот же адрес — для заголовка CSP `connect-src` |
+| `VITE_API_URL` | build arg фронтенда | Обычно **пусто**: запросы идут через nginx того же домена. Задавайте, только если фронтенд должен ходить на API напрямую |
+| `API_ORIGIN` | runtime фронтенда, **обязательно** | Адрес backend без слеша в конце, например `https://binotrade-api.up.railway.app`. nginx пересылает на него `/api/*` |
 | `VITE_DEV_AUTH` | только локально | `true` — вход без Telegram против backend с `DEBUG=true` + `DEV_USER_ID` |

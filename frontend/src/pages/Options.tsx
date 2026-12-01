@@ -17,7 +17,7 @@ function AssetChart({ asset }: { asset: Asset }) {
     queryFn: () => api<{ candles: CandleRow[] }>(`/market/candles?asset_id=${asset.asset_id}&interval=1m&limit=90`),
     refetchInterval: 5000,
   })
-  const last = q.data?.candles[q.data.candles.length - 1]
+  const last = q.data?.candles.at(-1)
   return (
     <Card className="p-3">
       <div className="mb-2 flex items-center justify-between px-1">

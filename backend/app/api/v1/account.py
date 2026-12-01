@@ -15,7 +15,7 @@ from ...services import sessions as session_svc
 from ...services import stats as stats_svc
 from ...services.misc import activity_feed
 from ...services.users import get_or_create
-from ..deps import ApiError, Principal, container, current_user, ip_rate_limit, rate_limited
+from ..deps import ApiError, Principal, access_of, container, current_user, ip_rate_limit, member, rate_limited
 
 router = APIRouter()
 
@@ -63,7 +63,11 @@ async def me_view(c, p: Principal) -> dict:
         acc = await s.get(BrokerAccount, (u.id, "binodex"))
         st = await s.get(UserSettings, u.id)
     eff = await c.runtime.effective()
+    access = await access_of(c, p)
     return {
+        "access": {"granted": access.granted, "reason": access.reason, "message": access.message,
+                   "ref_link": c.settings.binodex_ref_link or None,
+                   "required": c.settings.access_requires_referral and not c.settings.mock_mode},
         "id": u.id, "username": u.username, "first_name": u.first_name, "photo_url": u.photo_url,
         "registered_at": u.created_at.isoformat(), "role": p.role, "kill_switch": u.kill_switch,
         "tokens": await c.tokens.balance(u.id), "ref_code": u.ref_code,
@@ -112,7 +116,7 @@ async def kill_switch(body: KillSwitch, p: Principal = Depends(current_user)):
 
 # ------------------------------------------------------------------ tokens
 @router.get("/tokens", tags=["tokens"])
-async def tokens(p: Principal = Depends(current_user), c=Depends(container),
+async def tokens(p: Principal = Depends(member), c=Depends(container),
                  kind: str | None = None, limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)):
     q = select(TokenLedger).where(TokenLedger.user_id == p.user.id)
     if kind:
@@ -130,7 +134,7 @@ async def tokens(p: Principal = Depends(current_user), c=Depends(container),
 
 # ------------------------------------------------------------------ referrals
 @router.get("/referrals", tags=["referrals"])
-async def referrals(request: Request, p: Principal = Depends(current_user), c=Depends(container)):
+async def referrals(request: Request, p: Principal = Depends(member), c=Depends(container)):
     eff = await c.runtime.effective()
     data = await referral_svc.summary(p.user.id, getattr(request.app.state, "bot_username", None))
     return {**data, "enabled": eff.referral_enabled, "bonus": eff.referral_tokens,
@@ -144,17 +148,17 @@ async def statistics(p: Principal = Depends(rate_limited("stats", "30/minute")))
 
 
 @router.get("/statistics/sessions", tags=["statistics"])
-async def statistics_sessions(p: Principal = Depends(current_user), limit: int = Query(30, ge=1, le=100)):
+async def statistics_sessions(p: Principal = Depends(member), limit: int = Query(30, ge=1, le=100)):
     return {"items": await stats_svc.sessions(p.user.id, limit)}
 
 
 @router.get("/statistics/trades", tags=["statistics"])
-async def statistics_trades(p: Principal = Depends(current_user), account: Literal["demo", "real", "mock"] | None = None,
+async def statistics_trades(p: Principal = Depends(member), account: Literal["demo", "real", "mock"] | None = None,
                             limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)):
     return {"items": await stats_svc.trades(p.user.id, account, limit, offset)}
 
 
 # ------------------------------------------------------------------ activity ticker
 @router.get("/activity", tags=["activity"])
-async def activity(p: Principal = Depends(current_user), c=Depends(container)):
+async def activity(p: Principal = Depends(member), c=Depends(container)):
     return {"items": await activity_feed(20, with_demo=c.settings.mock_mode)}

@@ -22,7 +22,7 @@ from ...models import BrokerSession, utcnow
 from ...services.misc import confirm_deposit
 from ...services.referrals import reward_on_broker_link
 from ...services.users import add_activity, anon_name
-from ..deps import ApiError, Principal, client_ip, container, current_user, ip_rate_limit, rate_limited
+from ..deps import ApiError, Principal, client_ip, container, current_user, ip_rate_limit, member, rate_limited
 
 router = APIRouter(prefix="/broker", tags=["broker"])
 OAUTH_TTL = timedelta(minutes=10)
@@ -58,7 +58,7 @@ class SendCode(BaseModel):
 
 
 @router.post("/binodex/send-code")
-async def send_code(body: SendCode, request: Request, p: Principal = Depends(rate_limited("bdx_code", "5/minute")),
+async def send_code(body: SendCode, request: Request, p: Principal = Depends(rate_limited("bdx_code", "5/minute", gated=False)),
                     c=Depends(container)):
     await _accounts(c).send_code(body.email, client_ip(request))
     async with session_scope() as s:
@@ -78,7 +78,7 @@ async def _after_link(c, user_id: int) -> None:
 
 
 @router.post("/binodex/link")
-async def link(body: Link, request: Request, p: Principal = Depends(rate_limited("bdx_link", "10/minute")),
+async def link(body: Link, request: Request, p: Principal = Depends(rate_limited("bdx_link", "10/minute", gated=False)),
                c=Depends(container)):
     acc = await _accounts(c).link(p.user.id, body.email, body.code, client_ip(request))
     async with session_scope() as s:
@@ -93,7 +93,7 @@ async def link(body: Link, request: Request, p: Principal = Depends(rate_limited
 
 
 @router.get("/binodex/oauth/start")
-async def oauth_start(p: Principal = Depends(rate_limited("bdx_oauth", "10/minute")), c=Depends(container)):
+async def oauth_start(p: Principal = Depends(rate_limited("bdx_oauth", "10/minute", gated=False)), c=Depends(container)):
     """Authorize URL for "Войти через Binodex". `state` is random, stored hashed, bound to this user, 10 min."""
     _accounts(c)
     redirect = c.settings.binodex_oauth_redirect_uri
@@ -218,7 +218,7 @@ def _guard(c):
 
 
 @router.get("/binodex/real")
-async def real_status(p: Principal = Depends(current_user), c=Depends(container)):
+async def real_status(p: Principal = Depends(member), c=Depends(container)):
     g = _guard(c)
     eff = await c.runtime.effective()
     return {"enabled": eff.real_trading_enabled and "real" in c.adapters, "allowed": c.settings.real_allowed(p.user.id),
@@ -232,7 +232,7 @@ class RealAccept(BaseModel):
 
 
 @router.post("/binodex/real/accept")
-async def real_accept(body: RealAccept, p: Principal = Depends(current_user), c=Depends(container)):
+async def real_accept(body: RealAccept, p: Principal = Depends(member), c=Depends(container)):
     g = _guard(c)
     if not c.settings.real_allowed(p.user.id):
         raise ApiError("real_not_allowed", "Торговля на реальном счёте вам пока недоступна", 403)
@@ -240,7 +240,7 @@ async def real_accept(body: RealAccept, p: Principal = Depends(current_user), c=
 
 
 @router.post("/binodex/real/revoke")
-async def real_revoke(p: Principal = Depends(current_user), c=Depends(container)):
+async def real_revoke(p: Principal = Depends(member), c=Depends(container)):
     await _guard(c).revoke(p.user.id)
     return {"accepted": False}
 
@@ -250,7 +250,7 @@ class RealLimit(BaseModel):
 
 
 @router.post("/binodex/real/limit")
-async def real_limit(body: RealLimit, p: Principal = Depends(current_user), c=Depends(container)):
+async def real_limit(body: RealLimit, p: Principal = Depends(member), c=Depends(container)):
     g = _guard(c)
     await g.set_user_loss_limit(p.user.id, body.daily_loss)
     return {"limits": await g.limits(p.user.id)}

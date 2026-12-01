@@ -16,7 +16,7 @@ from ...models import TradeOrder, TradeSession, TradingSettings
 from ...services import sessions as session_svc
 from ...services import signals as signal_svc
 from ...trading.ports import ACTIVE
-from ..deps import ApiError, Principal, container, current_user, idempotent, rate_limited
+from ..deps import ApiError, Principal, container, idempotent, member, rate_limited
 
 router = APIRouter()
 
@@ -29,7 +29,7 @@ def _market(c):
 
 # ------------------------------------------------------------------ market data
 @router.get("/market/config", tags=["market"])
-async def market_config(p: Principal = Depends(current_user), c=Depends(container)):
+async def market_config(p: Principal = Depends(member), c=Depends(container)):
     eff = await c.runtime.effective()
     return {"expiries": list(eff.allowed_expiries), "default_expiry": eff.default_expiry,
             "min_payout": eff.min_asset_payout, "decision_window": eff.signal_decision_window,
@@ -103,17 +103,17 @@ async def accept_signal(signal_id: str, body: Decision, p: Principal = Depends(r
 
 
 @router.post("/signals/{signal_id}/reject", tags=["signals"])
-async def reject_signal(signal_id: str, p: Principal = Depends(current_user), c=Depends(container)):
+async def reject_signal(signal_id: str, p: Principal = Depends(member), c=Depends(container)):
     return await signal_svc.decide(c, p.user.id, signal_id, "reject")
 
 
 @router.get("/signals/history", tags=["signals"])
-async def signals_history(p: Principal = Depends(current_user), limit: int = Query(50, ge=1, le=200)):
+async def signals_history(p: Principal = Depends(member), limit: int = Query(50, ge=1, le=200)):
     return {"items": await signal_svc.history(p.user.id, limit)}
 
 
 @router.get("/signals/orders/{order_id}", tags=["signals"])
-async def signal_order(order_id: int, p: Principal = Depends(current_user)):
+async def signal_order(order_id: int, p: Principal = Depends(member)):
     """Status of an accepted signal's order (the executor sends it within about a second)."""
     from ...models import Trade
     async with session_scope() as s:
@@ -154,7 +154,7 @@ class SessionBody(BaseModel):
 
 
 @router.get("/trading/settings", tags=["trading"])
-async def trading_settings(p: Principal = Depends(current_user), c=Depends(container)):
+async def trading_settings(p: Principal = Depends(member), c=Depends(container)):
     eff = await c.runtime.effective()
     async with session_scope() as s:
         ts = await s.get(TradingSettings, p.user.id)
@@ -183,7 +183,7 @@ async def start_session(body: SessionBody, p: Principal = Depends(rate_limited("
 
 
 @router.get("/sessions/active", tags=["sessions"])
-async def active_session(p: Principal = Depends(current_user)):
+async def active_session(p: Principal = Depends(member)):
     async with session_scope() as s:
         sess = (await s.execute(select(TradeSession).where(TradeSession.user_id == p.user.id,
                                                            TradeSession.status.in_(ACTIVE))
@@ -192,7 +192,7 @@ async def active_session(p: Principal = Depends(current_user)):
 
 
 @router.get("/sessions/{session_id}", tags=["sessions"])
-async def get_session(session_id: int, p: Principal = Depends(current_user)):
+async def get_session(session_id: int, p: Principal = Depends(member)):
     from ...services.stats import trades as trades_of
     async with session_scope() as s:
         sess = await s.get(TradeSession, session_id)
@@ -203,7 +203,7 @@ async def get_session(session_id: int, p: Principal = Depends(current_user)):
 
 
 @router.post("/sessions/{session_id}/stop", tags=["sessions"])
-async def stop_session(session_id: int, p: Principal = Depends(current_user)):
+async def stop_session(session_id: int, p: Principal = Depends(member)):
     return await session_svc.stop(p.user.id, session_id)
 
 
@@ -221,17 +221,17 @@ COMING_SOON = {
 
 
 @router.get("/futures/status", tags=["futures"])
-async def futures_status(p: Principal = Depends(current_user)):
+async def futures_status(p: Principal = Depends(member)):
     return {"market": "futures", "available": False, "coming_soon": True, **COMING_SOON["futures"]}
 
 
 @router.get("/forex/status", tags=["forex"])
-async def forex_status(p: Principal = Depends(current_user)):
+async def forex_status(p: Principal = Depends(member)):
     return {"market": "forex", "available": False, "coming_soon": True, **COMING_SOON["forex"]}
 
 
 @router.get("/options/status", tags=["options"])
-async def options_status(p: Principal = Depends(current_user), c=Depends(container)):
+async def options_status(p: Principal = Depends(member), c=Depends(container)):
     eff = await c.runtime.effective()
     return {"market": "options", "available": c.market is not None, "signals": eff.signal_mode_enabled,
             "execution": bool(c.adapters) and eff.auto_trading_enabled, "accounts": sorted(c.adapters),

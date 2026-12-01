@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { api } from './api'
 
 export type Me = {
+  access: { granted: boolean; reason: 'ok' | 'not_linked' | 'not_partner'; message: string; ref_link: string | null; required: boolean }
   id: number
   username: string | null
   first_name: string | null

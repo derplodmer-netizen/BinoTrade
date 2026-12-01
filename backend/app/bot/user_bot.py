@@ -20,9 +20,15 @@ def webapp(url: str, route: str = "") -> WebAppInfo:
     return WebAppInfo(url=f"{base}#/{route}" if route else base)
 
 
-def main_keyboard(c) -> InlineKeyboardMarkup:
+def main_keyboard(c, need_registration: bool = False) -> InlineKeyboardMarkup:
     s = c.settings
     rows = []
+    if need_registration and s.binodex_ref_link:
+        rows.append([InlineKeyboardButton(text="1. Регистрация в Binodex", url=s.binodex_ref_link)])
+        if s.webapp_url:
+            rows.append([InlineKeyboardButton(text="2. Подключить аккаунт", web_app=webapp(s.webapp_url))])
+        rows.append([InlineKeyboardButton(text="Поддержка", url=f"https://t.me/{s.support_username.lstrip('@')}")])
+        return InlineKeyboardMarkup(inline_keyboard=rows)
     if s.webapp_url:
         rows.append([InlineKeyboardButton(text=f"Открыть {s.app_name}", web_app=webapp(s.webapp_url))])
         rows.append([InlineKeyboardButton(text="Обучение", web_app=webapp(s.webapp_url, "education")),
@@ -36,6 +42,24 @@ def welcome_text(app_name: str) -> str:
             "Торговые сигналы, аналитика, автоматизация и обучение — в одном приложении.\n\n"
             "Открой приложение, чтобы подключить аккаунт, изучить доступные инструменты и настроить торговый режим.\n\n"
             "<i>Торговля связана с риском потери средств. Сигналы и автоматизация не гарантируют прибыль.</i>")
+
+
+def registration_text(app_name: str) -> str:
+    return (f"\n\n<b>Доступ к {app_name} открывается после регистрации в Binodex по нашей ссылке.</b>\n"
+            "1. Зарегистрируйся по кнопке ниже.\n2. Открой приложение и подключи этот аккаунт по коду из письма.")
+
+
+async def needs_registration(c, user_id: int) -> bool:
+    from ..core.access import decide
+    from ..core.db import session_scope
+    from ..models import BrokerAccount
+    from ..services.users import role_of
+    async with session_scope() as s:
+        acc = await s.get(BrokerAccount, (user_id, "binodex"))
+    role = await role_of(user_id, c.settings.owner_telegram_id)
+    a = decide(required=c.settings.access_requires_referral, mock_mode=c.settings.mock_mode, role=role,
+               linked=acc is not None, is_partner_client=acc.is_partner_client if acc else None)
+    return not a.granted
 
 
 def build_user_router(c) -> Router:
@@ -53,7 +77,12 @@ def build_user_router(c) -> Router:
             await get_or_create(tg, c.tokens, eff.welcome_tokens)
         except Exception:
             log.exception("registration from /start failed for %s", u.id)
-        await message.answer(welcome_text(c.settings.app_name), reply_markup=main_keyboard(c))
+        try:
+            need = await needs_registration(c, u.id)
+        except Exception:
+            need = c.settings.access_requires_referral and not c.settings.mock_mode
+        text = welcome_text(c.settings.app_name) + (registration_text(c.settings.app_name) if need else "")
+        await message.answer(text, reply_markup=main_keyboard(c, need))
 
     @r.message(Command("help"))
     async def help_(message: Message):
