@@ -4,15 +4,36 @@ duplicate it. Updates arrive by webhook verified with WEBHOOK_SECRET (X-Telegram
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 from aiogram import F, Router
 from aiogram.filters import Command, CommandObject, CommandStart
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message, WebAppInfo
+from aiogram.types import CallbackQuery, FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup, Message, WebAppInfo
 
 from ..core.telegram_auth import TgUser
 from ..services.users import get_or_create
 
 log = logging.getLogger("bot")
+
+# Banners in the Mini App style (rendered by tools/make_bot_banners.py). Uploaded once, then sent by file_id.
+ASSETS = Path(__file__).with_name("assets")
+_file_ids: dict[str, str] = {}
+
+
+async def answer_banner(message: Message, name: str, text: str, reply_markup=None) -> None:
+    """Photo with the text as caption; plain text if the picture cannot be sent (missing file, Telegram error)."""
+    path = ASSETS / f"{name}.png"
+    if len(text) <= 1024 and (name in _file_ids or path.exists()):
+        try:
+            sent = await message.answer_photo(_file_ids.get(name) or FSInputFile(path), caption=text,
+                                              reply_markup=reply_markup)
+            if sent.photo:
+                _file_ids[name] = sent.photo[-1].file_id
+            return
+        except Exception as exc:
+            _file_ids.pop(name, None)
+            log.warning("banner %s not sent: %s", name, type(exc).__name__)
+    await message.answer(text, reply_markup=reply_markup)
 
 
 def webapp(url: str, route: str = "") -> WebAppInfo:
@@ -31,7 +52,7 @@ def main_keyboard(c, need_registration: bool = False) -> InlineKeyboardMarkup:
         return InlineKeyboardMarkup(inline_keyboard=rows)
     if s.webapp_url:
         rows.append([InlineKeyboardButton(text=f"Открыть {s.app_name}", web_app=webapp(s.webapp_url))])
-        rows.append([InlineKeyboardButton(text="Обучение", web_app=webapp(s.webapp_url, "education")),
+        rows.append([InlineKeyboardButton(text="Токены", web_app=webapp(s.webapp_url, "tokens")),
                      InlineKeyboardButton(text="Мой аккаунт", web_app=webapp(s.webapp_url, "profile"))])
     rows.append([InlineKeyboardButton(text="Поддержка", url=f"https://t.me/{s.support_username.lstrip('@')}")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
@@ -39,7 +60,7 @@ def main_keyboard(c, need_registration: bool = False) -> InlineKeyboardMarkup:
 
 def welcome_text(app_name: str) -> str:
     return (f"<b>Добро пожаловать в {app_name}.</b>\n\n"
-            "Торговые сигналы, аналитика, автоматизация и обучение — в одном приложении.\n\n"
+            "Сигналы на опционы Binodex: направление, время входа и закрытия. Плюс автоторговля с лимитами риска.\n\n"
             "Открой приложение, чтобы подключить аккаунт, изучить доступные инструменты и настроить торговый режим.\n\n"
             "<i>Торговля связана с риском потери средств. Сигналы и автоматизация не гарантируют прибыль.</i>")
 
@@ -82,16 +103,16 @@ def build_user_router(c) -> Router:
         except Exception:
             need = c.settings.access_requires_referral and not c.settings.mock_mode
         text = welcome_text(c.settings.app_name) + (registration_text(c.settings.app_name) if need else "")
-        await message.answer(text, reply_markup=main_keyboard(c, need))
+        await answer_banner(message, "register" if need else "welcome", text, main_keyboard(c, need))
 
     @r.message(Command("help"))
     async def help_(message: Message):
-        await message.answer("Команды:\n/start — главное меню\n/support — связаться с поддержкой\n"
-                             "/stop — остановить все мои автоматические сессии", reply_markup=main_keyboard(c))
+        await answer_banner(message, "help", "Команды:\n/start — главное меню\n/support — связаться с поддержкой\n"
+                            "/stop — остановить все мои автоматические сессии", main_keyboard(c))
 
     @r.message(Command("support"))
     async def support(message: Message):
-        await message.answer(f"Поддержка {c.settings.app_name}: @{c.settings.support_username.lstrip('@')}")
+        await answer_banner(message, "support", f"Поддержка {c.settings.app_name}: @{c.settings.support_username.lstrip('@')}")
 
     @r.message(Command("stop"))
     async def stop_all(message: Message):
@@ -104,7 +125,7 @@ def build_user_router(c) -> Router:
         except Exception:
             await message.answer("Открой приложение один раз, чтобы создать профиль.")
             return
-        await message.answer(f"Личный стоп включён. Остановка сессий: {n}. Выключить его можно в профиле приложения.")
+        await answer_banner(message, "stop", f"Личный стоп включён. Остановка сессий: {n}. Выключить его можно в профиле приложения.")
 
     @r.callback_query(F.data == "noop")
     async def noop(cb: CallbackQuery):

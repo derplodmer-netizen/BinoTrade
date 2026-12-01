@@ -56,6 +56,12 @@ class DepositError(Exception):
         self.code, self.message, self.status = code, message, status
 
 
+def deposit_tokens(amount, per_usd: int, flat: int) -> int:
+    """Tokens for one confirmed deposit: `per_usd` for every whole USD plus a flat bonus."""
+    usd = int(amount) if isinstance(amount, (int, float)) and not isinstance(amount, bool) and amount > 0 else 0
+    return usd * max(0, per_usd) + max(0, flat)
+
+
 async def confirm_deposit(c, user_id: int, payment_id: int) -> dict:
     """The payment id comes from a browser event (untrusted). The payment itself is read from Binodex
     (GET /broker/user/payments/:id) with the user's own token; tokens are credited once per payment."""
@@ -72,7 +78,7 @@ async def confirm_deposit(c, user_id: int, payment_id: int) -> dict:
         raise DepositError("not_found", "Платёж не найден", 404)
     ok = payment.get("type") == "deposit" and payment.get("status") == "completed"
     amount = payment.get("sum")
-    tokens = eff.deposit_bonus_tokens if ok else 0
+    tokens = deposit_tokens(amount, eff.deposit_tokens_per_usd, eff.deposit_bonus_tokens) if ok else 0
     async with session_scope() as s:
         await s.execute(pg_insert(DepositEvent).values(
             user_id=user_id, broker="binodex", payment_id=int(payment["id"]),

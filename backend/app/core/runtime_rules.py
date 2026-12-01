@@ -27,6 +27,7 @@ RANGED_INT = {
     "signal_token_cost": (0, 10_000),
     "auto_trade_token_cost": (0, 10_000),
     "deposit_bonus_tokens": (0, 100_000),
+    "deposit_tokens_per_usd": (0, 1_000),
     "default_expiry": (15, 3600),
 }
 ADMIN_ONLY = ("global_kill_switch", "allowed_expiries", "disabled_assets")
@@ -59,6 +60,7 @@ class Effective:
     signal_token_cost: int
     auto_trade_token_cost: int
     deposit_bonus_tokens: int
+    deposit_tokens_per_usd: int
     disabled_assets: tuple[str, ...] = field(default_factory=tuple)
 
     def to_public(self) -> dict:
@@ -175,5 +177,6 @@ def merge(env, overrides: dict) -> Effective:
         signal_token_cost=ranged("signal_token_cost", env.signal_token_cost),
         auto_trade_token_cost=ranged("auto_trade_token_cost", env.auto_trade_token_cost),
         deposit_bonus_tokens=ranged("deposit_bonus_tokens", env.deposit_bonus_tokens),
+        deposit_tokens_per_usd=ranged("deposit_tokens_per_usd", env.deposit_tokens_per_usd),
         disabled_assets=tuple(o.get("disabled_assets", ())),
     )

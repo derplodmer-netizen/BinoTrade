@@ -7,10 +7,14 @@ import { Button, Card, ErrorState, Field, Input, Loading, Notice, SectionTitle, 
 import { api, errorText } from '../lib/api'
 import { dateTime, money } from '../lib/format'
 import { useMe } from '../lib/hooks'
-import { confirmDialog, haptic, openTelegram } from '../lib/telegram'
+import { confirmDialog, haptic, openExternal, openTelegram } from '../lib/telegram'
 import { useApp } from '../store/app'
 
 const PayPanel = lazy(() => import('../components/PayPanel'))
+const siteCashier = (platformUrl: string | undefined, mode: 'deposit' | 'withdraw') => {
+  const base = (platformUrl || 'https://binodex.app').replace(/\/$/, '')
+  return mode === 'deposit' ? `${base}/?deposit=crypto` : base
+}
 
 function Row({ to, icon, label, value }: { to: string; icon: React.ReactNode; label: string; value?: React.ReactNode }) {
   return (
@@ -61,6 +65,11 @@ function BalanceCard() {
             <PayPanel mode={pay} clientId={status.data?.client_id} platformUrl={status.data?.platform_url} onClose={() => setPay(null)} />
           </Suspense>
         </div>
+      )}
+      {pay && (
+        <button className="w-full text-center text-[12.5px] font-semibold text-accent" onClick={() => openExternal(siteCashier(status.data?.platform_url, pay))}>
+          Касса не открывается? {pay === 'deposit' ? 'Пополнить' : 'Вывести'} на сайте Binodex
+        </button>
       )}
     </Card>
   )

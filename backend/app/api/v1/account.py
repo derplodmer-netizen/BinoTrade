@@ -128,6 +128,7 @@ async def tokens(p: Principal = Depends(member), c=Depends(container),
     eff = await c.runtime.effective()
     return {"balance": await c.tokens.balance(p.user.id), "total": total,
             "prices": {"signal": eff.signal_token_cost, "auto_trade_session": eff.auto_trade_token_cost},
+            "deposit": {"per_usd": eff.deposit_tokens_per_usd, "flat_bonus": eff.deposit_bonus_tokens},
             "items": [{"id": r.id, "delta": r.delta, "balance_after": r.balance_after, "kind": r.kind,
                        "reason": r.reason, "at": r.created_at.isoformat()} for r in rows]}
 

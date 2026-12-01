@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { BarChart3, BookOpen, CandlestickChart, Coins, Globe2, LineChart, UserRound, WifiOff } from 'lucide-react'
+import { BarChart3, CandlestickChart, Coins, Globe2, LineChart, UserRound, WifiOff } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
@@ -33,7 +33,7 @@ const TABS = [
   { to: '/options', label: 'Options', Icon: CandlestickChart },
   { to: '/futures', label: 'Futures', Icon: LineChart },
   { to: '/forex', label: 'Forex', Icon: Globe2 },
-  { to: '/education', label: 'Education', Icon: BookOpen },
+  { to: '/tokens', label: 'Tokens', Icon: Coins },
 ]
 
 function Ticker() {

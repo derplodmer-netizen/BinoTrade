@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Play, ShieldAlert, Square } from 'lucide-react'
+import { ChevronDown, Play, ShieldAlert, Square } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api, ApiError, errorText, newIdempotencyKey } from '../lib/api'
 import { dateTime, expiryLabel, money, pnlClass } from '../lib/format'
@@ -50,6 +50,36 @@ function ActiveSession({ s }: { s: Session }) {
         <Button variant="danger" full onClick={() => stop.mutate()} loading={stop.isPending}><Square className="h-4 w-4" /> Остановить сессию</Button>
       ) : (
         <Notice>Останавливается: открытая сделка доиграет, новых не будет.</Notice>
+      )}
+    </Card>
+  )
+}
+
+// What a user has to do before automation can place trades on their Binodex account.
+export function AutoTradeGuide() {
+  const [open, setOpen] = useState(false)
+  const steps: [string, string][] = [
+    ['Зарегистрируйся по ссылке BinoTrade', 'Автоторговля работает только с аккаунтами Binodex, созданными по нашей реферальной ссылке.'],
+    ['Подключи аккаунт в приложении', 'Профиль → «Подключение Binodex»: введи e-mail аккаунта и код из письма. Это и есть подключение по API: ключ доступа выдаёт Binodex, он хранится на сервере в зашифрованном виде. Пароль и отдельный API-ключ вводить не нужно.'],
+    ['Выбери счёт', 'По умолчанию торговля идёт на демо-счёте. Чтобы торговать реальными деньгами, включи реальный счёт в профиле и задай лимит.'],
+    ['Пополни токены', 'Запуск сессии стоит токены. Их дают за пополнение счёта и приглашения — см. вкладку Tokens.'],
+    ['Настрой и запусти сессию', 'Пара, время сделки, фиксированная ставка, лимиты убытка и количество сделок. Перед запуском увидишь сводку и подтвердишь её.'],
+  ]
+  return (
+    <Card className="space-y-3">
+      <button onClick={() => setOpen(!open)} className="flex w-full items-center justify-between text-left">
+        <span className="text-[15px] font-bold">Как подключить автоторговлю</span>
+        <ChevronDown className={`h-5 w-5 text-muted transition ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <ol className="space-y-3">
+          {steps.map(([t, d], i) => (
+            <li key={t} className="flex gap-3">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[13px] font-extrabold text-accent">{i + 1}</span>
+              <div><div className="text-[14px] font-bold">{t}</div><p className="mt-0.5 text-[12.5px] leading-relaxed text-muted">{d}</p></div>
+            </li>
+          ))}
+        </ol>
       )}
     </Card>
   )
