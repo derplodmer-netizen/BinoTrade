@@ -58,6 +58,7 @@ class Env:
     signal_token_cost: int = 1
     auto_trade_token_cost: int = 5
     deposit_bonus_tokens: int = 0
+    deposit_tokens_per_usd: int = 1
 
 
 def rules_from(env: Env | None = None, overrides: dict | None = None):

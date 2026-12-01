@@ -3,6 +3,7 @@ REAL-account terms, deposit confirmation. Tokens never leave the server."""
 from __future__ import annotations
 
 import hashlib
+import logging
 import html
 import secrets
 from datetime import timedelta
@@ -24,6 +25,7 @@ from ...services.referrals import reward_on_broker_link
 from ...services.users import add_activity, anon_name
 from ..deps import ApiError, Principal, client_ip, container, current_user, ip_rate_limit, member, rate_limited
 
+log = logging.getLogger("api.broker")
 router = APIRouter(prefix="/broker", tags=["broker"])
 OAUTH_TTL = timedelta(minutes=10)
 
@@ -176,14 +178,24 @@ async def widget_session(body: WidgetBody, request: Request, p: Principal = Depe
                          c=Depends(container)):
     """One-time pay session (60 s), Binodex response relayed unchanged (Pay SDK reads extra fields)."""
     acc = _accounts(c)
-    origin = c.settings.cors_list[0] if c.settings.cors_list else None
+    # The session is bound to the page origin (Binodex answers ORIGIN_MISMATCH otherwise). Prefer the browser's own
+    # Origin when it is one of ours (single-service deploy: the page and the API share the Railway domain).
+    allowed = list(c.settings.cors_list)
+    page = (request.headers.get("origin") or "").rstrip("/")
+    host_origin = f"https://{request.headers.get('host', '')}".rstrip("/")
+    origin = page if page and (page in allowed or page == host_origin) else (allowed[0] if allowed else None)
     if not origin:
         raise ApiError("webapp_url_missing", "WEBAPP_URL не задан на сервере", 503)
     token = await acc.access_token(p.user.id)
     try:
         return await c.binodex_client.create_widget_session(token, body.mode, origin, client_ip(request))
     except BinoDexApiError as exc:
-        raise ApiError("widget_failed", exc.message, 502) from exc
+        log.warning("binodex widget session failed: status=%s origin=%s message=%s", exc.status, origin, exc.message)
+        text = exc.message or "Binodex не создал платёжную сессию"
+        if "origin" in text.lower():
+            text = (f"Домен приложения {origin} не добавлен в origins клиента Broker API. "
+                    "Добавь его в кабинете Binodex и попробуй снова.")
+        raise ApiError("widget_failed", text, 502) from exc
 
 
 @router.post("/binodex/demo-topup")

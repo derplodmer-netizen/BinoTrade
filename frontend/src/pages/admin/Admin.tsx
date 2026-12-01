@@ -167,7 +167,7 @@ const NUM_FIELDS: [string, string, 'dec' | 'int'][] = [
   ['max_balance_share', 'Макс. доля баланса на сделку (0–1)', 'dec'], ['min_trade_interval_sec', 'Мин. интервал между сделками, с', 'int'],
   ['signal_decision_window', 'Окно решения сигнала, с', 'int'], ['welcome_tokens', 'Стартовые токены', 'int'],
   ['referral_tokens', 'Реферальный бонус, ток.', 'int'], ['signal_token_cost', 'Цена сигнала, ток.', 'int'],
-  ['auto_trade_token_cost', 'Цена сессии AUTO TRADE, ток.', 'int'], ['deposit_bonus_tokens', 'Бонус за депозит, ток.', 'int'],
+  ['auto_trade_token_cost', 'Цена сессии AUTO TRADE, ток.', 'int'], ['deposit_bonus_tokens', 'Бонус за депозит, ток.', 'int'], ['deposit_tokens_per_usd', 'Токенов за $1 депозита', 'int'],
 ]
 const SWITCHES: [string, string][] = [
   ['auto_trading_enabled', 'AUTO TRADE'], ['signal_mode_enabled', 'SIGNAL MODE'], ['real_trading_enabled', 'Торговля REAL'],

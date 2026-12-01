@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { Copy, Share2 } from 'lucide-react'
+import { ArrowDownToLine, Copy, Share2 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { useState } from 'react'
 import { Button, Card, Empty, ErrorState, Loading, SectionTitle, Segmented, Stat } from '../components/ui'
 import { api } from '../lib/api'
@@ -13,20 +14,59 @@ const KIND: Record<string, string> = {
   refund: 'Возврат', action: 'Бонус за действие',
 }
 
+// How deposits turn into tokens: the same formula the server applies (services/misc.deposit_tokens).
+function DepositTokens({ perUsd, flat, onDeposit }: { perUsd: number; flat: number; onDeposit: () => void }) {
+  const off = perUsd <= 0 && flat <= 0
+  const examples = [10, 50, 100, 500]
+  return (
+    <Card className="space-y-4">
+      <div>
+        <div className="text-[16px] font-bold">Токены за пополнение счёта</div>
+        <p className="mt-1 text-[13px] leading-relaxed text-muted">
+          {off ? 'Сейчас токены за пополнение не начисляются.'
+            : `Пополняешь счёт Binodex через кассу в приложении — получаешь токены: ${perUsd > 0 ? `${perUsd} ток. за каждый полный $1` : ''}${perUsd > 0 && flat > 0 ? ' и ' : ''}${flat > 0 ? `${flat} ток. бонусом за каждое пополнение` : ''}.`}
+        </p>
+      </div>
+      {!off && (
+        <div className="overflow-hidden rounded-[14px] border border-white/[0.07]">
+          <div className="grid grid-cols-2 bg-card2 px-4 py-2 text-[12px] font-semibold text-muted"><span>Пополнение</span><span className="text-right">Токены</span></div>
+          {examples.map((usd) => (
+            <div key={usd} className="grid grid-cols-2 border-t border-white/[0.05] px-4 py-2.5 text-[14px]">
+              <span className="font-semibold">${usd}</span><span className="text-right font-extrabold text-accent">+{usd * perUsd + flat}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <ol className="space-y-2 text-[13px] text-muted">
+        <li><span className="font-bold text-ink">1.</span> Открой «Профиль» → «Пополнить» и внеси депозит в кассе Binodex.</li>
+        <li><span className="font-bold text-ink">2.</span> Когда Binodex зачислит платёж, сервер проверит его и начислит токены. Обычно это занимает минуту.</li>
+        <li><span className="font-bold text-ink">3.</span> Токены за один платёж начисляются один раз. Пополнения на сайте Binodex в обход приложения не учитываются.</li>
+      </ol>
+      <Button full onClick={onDeposit}><ArrowDownToLine className="h-4 w-4" /> Пополнить счёт</Button>
+      <p className="text-[11px] text-muted">Токены — внутренняя единица BinoTrade для оплаты сигналов и автоторговли. Это не деньги и не криптовалюта: их нельзя вывести или обменять.</p>
+    </Card>
+  )
+}
+
 export function TokensPage() {
   const [kind, setKind] = useState<string>('')
+  const nav = useNavigate()
   const q = useQuery({ queryKey: ['tokens', kind], queryFn: () => api<any>(`/tokens${kind ? `?kind=${kind}` : ''}`) })
   if (q.isLoading) return <Loading />
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />
   const d = q.data
   return (
     <div className="space-y-3">
-      <Card>
-        <div className="text-[12px] text-muted">Баланс токенов BinoTrade</div>
-        <div className="mt-1 font-mono text-[30px] font-bold">{d.balance}</div>
-        <div className="mt-2 text-[12px] text-muted">Сигнал — {d.prices.signal} ток. · запуск автоторговли — {d.prices.auto_trade_session} ток.</div>
-        <div className="mt-2 text-[11px] text-muted">Токены — внутренняя единица приложения для оплаты функций. Не криптовалюта и не финансовый актив.</div>
+      <Card tone="hero" className="p-5">
+        <div className="text-[13px] font-semibold text-muted">Мои токены</div>
+        <div className="mt-1 text-[38px] font-extrabold leading-none tracking-tight">{d.balance}</div>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <div className="rounded-[14px] bg-bg/50 px-3 py-2.5"><div className="text-[18px] font-extrabold">{d.prices.signal}</div><div className="text-[11.5px] text-muted">ток. за сигнал</div></div>
+          <div className="rounded-[14px] bg-bg/50 px-3 py-2.5"><div className="text-[18px] font-extrabold">{d.prices.auto_trade_session}</div><div className="text-[11.5px] text-muted">ток. за сессию автоторговли</div></div>
+        </div>
       </Card>
+      <DepositTokens perUsd={d.deposit?.per_usd ?? 0} flat={d.deposit?.flat_bonus ?? 0} onDeposit={() => nav('/profile')} />
+      <SectionTitle>История</SectionTitle>
       <Segmented value={kind} onChange={setKind} options={[
         { value: '', label: 'Все' }, { value: 'spend', label: 'Списания' }, { value: 'refund', label: 'Возвраты' }, { value: 'referral', label: 'Бонусы' }]} />
       {d.items.length === 0 ? <Empty title="Операций нет" /> : (

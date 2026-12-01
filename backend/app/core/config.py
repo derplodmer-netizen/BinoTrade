@@ -77,7 +77,8 @@ class Settings(BaseSettings):
     referral_tokens: int = 50
     signal_token_cost: int = 1
     auto_trade_token_cost: int = 5               # per started session
-    deposit_bonus_tokens: int = 0                # per new confirmed deposit; 0 = off
+    deposit_bonus_tokens: int = 0                # flat bonus per new confirmed deposit; 0 = off
+    deposit_tokens_per_usd: int = 1              # plus this many tokens per whole USD deposited; 0 = off
 
     # --- Binodex (names from KAIRO VISION PRODUCTION) ---
     binodex_client_id: str = ""

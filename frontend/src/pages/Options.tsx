@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { AccountBar } from '../components/AccountBar'
 import { type Asset, AssetPicker } from '../components/AssetPicker'
-import { AutoTradePanel } from '../components/AutoTradePanel'
+import { AutoTradeGuide, AutoTradePanel } from '../components/AutoTradePanel'
 import { BrokerLink } from '../components/BrokerLink'
 import { CandleChart, type CandleRow } from '../components/Chart'
 import { BrandMark } from '../components/Brand'
@@ -78,6 +78,7 @@ export default function OptionsPage() {
       <Segmented value={mode} onChange={setMode} options={[
         { value: 'signal', label: 'Сигналы' }, { value: 'auto', label: 'Автоторговля' }]} />
       {mode === 'auto' && <AccountBar me={m} />}
+      {mode === 'auto' && <AutoTradeGuide />}
 
       <SectionTitle right={<span className="text-[11px] text-muted">выплата от {c.min_payout}%</span>}>Пара</SectionTitle>
       <AssetPicker expiry={exp} selected={assetId} onSelect={(id, a) => { setAssetId(id); setAsset(a ?? null) }} />

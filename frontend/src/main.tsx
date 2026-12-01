@@ -12,7 +12,6 @@ import { initTelegram, inTelegram } from './lib/telegram'
 import { ReferralsPage, StatsPage, TokensPage } from './pages/Account'
 import AdminPage from './pages/admin/Admin'
 import { ComingSoon } from './pages/ComingSoon'
-import { CoursePage, EducationHome, LessonPage } from './pages/Education'
 import OptionsPage from './pages/Options'
 import ProfilePage from './pages/Profile'
 
@@ -34,7 +33,7 @@ const queryClient: QueryClient = new QueryClient({
   },
 })
 
-// HashRouter: the bot opens deep links like <WEBAPP_URL>/#/education without any server routing.
+// HashRouter: the bot opens deep links like <WEBAPP_URL>/#/tokens without any server routing.
 const router = createHashRouter([
   {
     path: '/',
@@ -44,9 +43,6 @@ const router = createHashRouter([
       { path: 'options', element: <OptionsPage /> },
       { path: 'futures', element: <ComingSoon market="futures" /> },
       { path: 'forex', element: <ComingSoon market="forex" /> },
-      { path: 'education', element: <EducationHome /> },
-      { path: 'education/course/:id', element: <CoursePage /> },
-      { path: 'education/lesson/:id', element: <LessonPage /> },
       { path: 'profile', element: <ProfilePage /> },
       { path: 'tokens', element: <TokensPage /> },
       { path: 'stats', element: <StatsPage /> },

@@ -188,3 +188,16 @@ def test_signal_grading_on_close_candle():
     assert grade("down", 1.0, ks, close_ms)[0] == "LOSS"
     assert grade("up", ks[5].c, ks, close_ms)[0] == "DRAW"
     assert grade("up", 1.0, ks, close_ms + 60_000) is None      # candles do not reach the close yet
+
+
+def test_deposit_tokens_proportional_to_amount():
+    import pathlib
+    src = pathlib.Path(__file__).parent.parent / "app" / "services" / "misc.py"
+    code = src.read_text()
+    fn = code[code.index("def deposit_tokens"):code.index("async def confirm_deposit")]
+    ns: dict = {}
+    exec(fn, ns)
+    dt = ns["deposit_tokens"]
+    assert dt(50, 1, 0) == 50
+    assert dt(49.99, 2, 10) == 108          # whole dollars only
+    assert dt(None, 1, 5) == 5 and dt(-3, 1, 0) == 0
