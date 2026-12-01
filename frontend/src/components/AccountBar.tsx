@@ -31,15 +31,17 @@ export function AccountBar({ me }: { me: Me }) {
     : bal.isError ? { text: 'Нет связи с брокером', cls: 'text-loss' }
     : { text: me.app.mode === 'mock' ? 'MOCK: тестовые данные' : 'Binodex подключён', cls: 'text-profit' }
   return (
-    <Card className="space-y-3">
-      <div className="flex items-start justify-between">
+    <Card tone="hero" className="space-y-4 p-5">
+      <div className="flex items-start justify-between gap-3">
         <div>
-          <div className="text-[12px] text-muted">Баланс {account ? account.toUpperCase() : ''}</div>
-          <div className="mt-0.5 font-mono text-[26px] font-semibold tracking-tight">
-            {bal.isLoading ? '…' : current !== undefined ? money(current) : '—'}
+          <div className="text-[13px] font-semibold text-muted">
+            {account === 'real' ? 'Реальный счёт' : account === 'mock' ? 'Тестовый счёт' : 'Демо-счёт'}
+          </div>
+          <div className="mt-1 text-[34px] font-extrabold leading-none tracking-tight">
+            {bal.isLoading ? <span className="text-muted">…</span> : current !== undefined ? money(current) : '—'}
           </div>
         </div>
-        <div className={`flex items-center gap-1.5 text-[12px] ${status.cls}`}>
+        <div className={`flex items-center gap-1.5 rounded-full bg-bg/50 px-2.5 py-1 text-[12px] font-semibold ${status.cls}`}>
           <Circle className="h-2 w-2 fill-current" /> {status.text}
         </div>
       </div>
@@ -47,11 +49,11 @@ export function AccountBar({ me }: { me: Me }) {
         <Segmented
           value={account ?? accounts[0]}
           onChange={(v) => setAccount(v)}
-          options={accounts.map((a) => ({ value: a, label: a === 'real' ? 'REAL' : a.toUpperCase() }))}
+          options={accounts.map((a) => ({ value: a, label: a === 'real' ? 'Real' : a === 'mock' ? 'Mock' : 'Demo' }))}
         />
       )}
       {account === 'real' && (
-        <div className="rounded-lg bg-loss/10 px-3 py-2 text-[12px] text-loss">
+        <div className="rounded-[12px] bg-loss/10 px-3 py-2 text-[12.5px] font-semibold text-loss">
           Реальный счёт: сделки открываются реальными деньгами.
         </div>
       )}

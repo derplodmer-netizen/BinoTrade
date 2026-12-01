@@ -2,8 +2,10 @@ import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-qu
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createHashRouter, Navigate, RouterProvider } from 'react-router-dom'
+import { BrandMark } from './components/Brand'
 import { Layout } from './components/Layout'
 import { Button, ErrorState, Loading } from './components/ui'
+import '@fontsource-variable/manrope'
 import './index.css'
 import { ApiError, DEV_AUTH, ensureAuth } from './lib/api'
 import { initTelegram, inTelegram } from './lib/telegram'
@@ -65,12 +67,19 @@ function Boot() {
     if (!inTelegram() && !DEV_AUTH) setState('outside')
     else run()
   }, [])
-  if (state === 'loading') return <div className="flex min-h-[100dvh] items-center justify-center"><Loading text="Вход через Telegram…" /></div>
+  if (state === 'loading') {
+    return (
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-2">
+        <BrandMark size={52} />
+        <Loading text="Входим через Telegram…" />
+      </div>
+    )
+  }
   if (state === 'outside') {
     return (
       <div className="flex min-h-[100dvh] flex-col items-center justify-center px-8 text-center">
-        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-2xl font-black text-black">B</div>
-        <div className="text-[18px] font-bold">BinoTrade работает внутри Telegram</div>
+        <BrandMark size={56} />
+        <div className="mt-5 text-[20px] font-extrabold tracking-tight">BinoTrade открывается в Telegram</div>
         <p className="mt-2 text-[14px] text-muted">Открой бота BinoTrade и нажми «Открыть BinoTrade».</p>
       </div>
     )

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDownRight, ArrowUpRight, ChevronDown, ExternalLink, Sparkles, Timer } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, ChevronDown, ExternalLink, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, ApiError, errorText } from '../lib/api'
 import { expiryLabel, money, pnlClass, price, RISK_LABEL } from '../lib/format'
@@ -54,6 +54,27 @@ function OrderStatus({ orderId }: { orderId: number }) {
   )
 }
 
+// The decision window as a draining ring: the signal is bound to a quote and goes stale fast.
+function CountdownRing({ left, total, label }: { left: number; total: number; label: string }) {
+  const r = 26
+  const c = 2 * Math.PI * r
+  const frac = Math.max(0, Math.min(1, left / total))
+  const urgent = left > 0 && left <= 3
+  return (
+    <div className="ml-auto flex flex-col items-center">
+      <div className="relative h-16 w-16">
+        <svg viewBox="0 0 64 64" className="h-16 w-16 -rotate-90">
+          <circle cx="32" cy="32" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="5" />
+          <circle cx="32" cy="32" r={r} fill="none" stroke={urgent ? '#EF6B65' : '#E8893F'} strokeWidth="5" strokeLinecap="round"
+            strokeDasharray={c} strokeDashoffset={c * (1 - frac)} style={{ transition: 'stroke-dashoffset .25s linear' }} />
+        </svg>
+        <span className="absolute inset-0 flex items-center justify-center text-[18px] font-extrabold text-ink">{left}</span>
+      </div>
+      <span className="mt-1 text-[11px] font-semibold text-ink/60">{label}</span>
+    </div>
+  )
+}
+
 export function SignalPanel({ assetId, expiry, enabled, cost }: { assetId: number | null; expiry: number; enabled: boolean; cost: number }) {
   const qc = useQueryClient()
   const account = useApp((s) => s.account)
@@ -71,6 +92,7 @@ export function SignalPanel({ assetId, expiry, enabled, cost }: { assetId: numbe
   })
   const sig = resp?.signal ?? null
   const left = sig ? Math.max(0, Math.ceil((new Date(sig.expires_at).getTime() - now) / 1000)) : 0
+  const windowSec = sig ? Math.max(1, Math.round((new Date(sig.expires_at).getTime() - new Date(sig.created_at).getTime()) / 1000)) : 10
   const expired = Boolean(sig && left === 0 && !accepted)
 
   const decide = useMutation({
@@ -123,16 +145,14 @@ export function SignalPanel({ assetId, expiry, enabled, cost }: { assetId: numbe
             </div>
             <Badge className={RISK_LABEL[sig.risk].cls}>{RISK_LABEL[sig.risk].text}</Badge>
           </div>
-          <div className={`flex items-center gap-3 rounded-xl px-4 py-3 ${sig.direction === 'up' ? 'bg-profit/10 text-profit' : 'bg-loss/10 text-loss'}`}>
-            {sig.direction === 'up' ? <ArrowUpRight className="h-8 w-8" /> : <ArrowDownRight className="h-8 w-8" />}
+          <div className={`relative flex items-center gap-4 overflow-hidden rounded-[16px] px-4 py-4
+            ${sig.direction === 'up' ? 'bg-gradient-to-br from-profit/20 to-profit/5 text-profit' : 'bg-gradient-to-br from-loss/20 to-loss/5 text-loss'}`}>
+            {sig.direction === 'up' ? <ArrowUpRight className="h-12 w-12" strokeWidth={2.5} /> : <ArrowDownRight className="h-12 w-12" strokeWidth={2.5} />}
             <div>
-              <div className="text-[22px] font-black">{sig.direction === 'up' ? 'UP' : 'DOWN'}</div>
-              <div className="text-[12px] opacity-80">экспирация {expiryLabel(sig.expiry_sec)} · {sig.timeframe}</div>
+              <div className="text-[34px] font-extrabold leading-none tracking-tight">{sig.direction === 'up' ? 'UP' : 'DOWN'}</div>
+              <div className="mt-1 text-[12.5px] font-semibold text-ink/70">на {expiryLabel(sig.expiry_sec)}, анализ {sig.timeframe}</div>
             </div>
-            <div className="ml-auto text-right">
-              <div className="flex items-center justify-end gap-1 font-mono text-[20px] font-bold text-white"><Timer className="h-4 w-4 text-accent" />{accepted ? '—' : `${left}s`}</div>
-              <div className="text-[11px] text-muted">{expired ? 'EXPIRED' : accepted ? sig.status : 'окно решения'}</div>
-            </div>
+            <CountdownRing left={accepted ? 0 : left} total={windowSec} label={expired ? 'истёк' : accepted ? 'принят' : 'на решение'} />
           </div>
           <div className="grid grid-cols-3 gap-2 text-center">
             <div><div className="text-[11px] text-muted">Цена</div><div className="font-mono text-[14px]">{price(sig.price)}</div></div>

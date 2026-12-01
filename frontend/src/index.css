@@ -3,17 +3,34 @@
 @tailwind utilities;
 
 :root { color-scheme: dark; }
-html, body { background: #0B0C0E; color: #F2F3F5; -webkit-font-smoothing: antialiased; }
-body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+html, body { background: #0E0F12; color: #ECEDEF; -webkit-font-smoothing: antialiased; }
+body {
+  overscroll-behavior: none; -webkit-tap-highlight-color: transparent;
+  font-feature-settings: 'tnum' 1, 'ss01' 1;   /* tabular figures: prices and amounts line up */
+  background-image: radial-gradient(120% 60% at 50% -10%, rgba(232,137,63,0.16) 0%, rgba(232,137,63,0.04) 40%, transparent 70%);
+  background-repeat: no-repeat; background-attachment: fixed;
+}
 * { scrollbar-width: none; }
 *::-webkit-scrollbar { display: none; }
 input[type='number']::-webkit-inner-spin-button { -webkit-appearance: none; }
+:focus-visible { outline: 2px solid #E8893F; outline-offset: 2px; border-radius: 10px; }
+
+/* hairline gradient border for key surfaces */
+.edge { position: relative; isolation: isolate; }
+.edge::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; z-index: -1;
+  background: linear-gradient(160deg, rgba(232,137,63,0.45), rgba(255,255,255,0.06) 35%, rgba(255,255,255,0.02));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none;
+}
 
 @keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-.ticker { animation: ticker 60s linear infinite; }
-@media (prefers-reduced-motion: reduce) { .ticker { animation: none; } }
+.ticker { animation: ticker 70s linear infinite; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.rise { animation: rise .35s cubic-bezier(.2,.7,.2,1) both; }
+@media (prefers-reduced-motion: reduce) { .ticker, .rise { animation: none; } }
 
-.prose-lesson h1, .prose-lesson h2, .prose-lesson h3 { font-weight: 700; margin: 1em 0 0.4em; }
-.prose-lesson p { margin: 0.6em 0; line-height: 1.6; color: #D6D8DC; }
-.prose-lesson li { margin: 0.3em 0 0.3em 1.1em; list-style: disc; color: #D6D8DC; }
+.prose-lesson h1, .prose-lesson h2, .prose-lesson h3 { font-weight: 700; margin: 1.2em 0 0.4em; font-size: 1.1rem; }
+.prose-lesson p { margin: 0.7em 0; line-height: 1.65; color: #D6D8DC; }
+.prose-lesson li { margin: 0.35em 0 0.35em 1.1em; list-style: disc; color: #D6D8DC; line-height: 1.6; }
 .prose-lesson strong { color: #fff; }
