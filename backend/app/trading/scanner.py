@@ -6,6 +6,7 @@ Among the best payouts (top payout - 2 points, at most `depth` pairs) the strong
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass
 
@@ -41,7 +42,7 @@ def filter_assets(assets: list[AssetInfo], *, min_payout: int, expiry_sec: int,
 
 
 class AssetScanner:
-    def __init__(self, depth: int = 4) -> None:
+    def __init__(self, depth: int = 10) -> None:
         self.depth = depth
 
     async def analyze(self, adapter: BrokerAdapter, asset: AssetInfo, expiry_sec: int,
@@ -56,20 +57,26 @@ class AssetScanner:
         if not candidates:
             return None, {}, 0
         top = candidates[0].payout or 0
-        pool = [a for a in candidates if (a.payout or 0) >= top - 2][: self.depth]
+        pool = [a for a in candidates if (a.payout or 0) >= top - 6][: self.depth]
+        results = await asyncio.gather(*(self.analyze(adapter, a, expiry_sec, now_ms) for a in pool),
+                                       return_exceptions=True)
         best: ScanResult | None = None
+        best_rank = -1.0
         reasons: dict[str, list[str]] = {}
         errors = 0
-        for a in pool:
-            try:
-                res = await self.analyze(adapter, a, expiry_sec, now_ms)
-            except BrokerError as exc:
+        for a, res in zip(pool, results):
+            if isinstance(res, BrokerError):
                 errors += 1
-                reasons[a.symbol] = [f"Котировки недоступны: {exc}"]
+                reasons[a.symbol] = [f"Котировки недоступны: {res}"]
                 continue
+            if isinstance(res, BaseException):
+                raise res
             if isinstance(res, NoSignal):
                 reasons[a.symbol] = res.reasons
                 continue
-            if best is None or res.strength > best.signal.strength:
-                best = ScanResult(a, res)
+            rank = res.strength + 0.5 * ((a.payout or 0) - top)   # a 2-point lower payout costs 1 strength point
+            if rank > best_rank:
+                best, best_rank = ScanResult(a, res), rank
+        if best is None:
+            log.info("scan without signal: %s", {k: v[0] for k, v in reasons.items()})
         return best, reasons, errors
