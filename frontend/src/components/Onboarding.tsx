@@ -12,7 +12,7 @@ function Step({ n, done, active, title, children }: { n: number; done?: boolean;
   return (
     <li className="relative pl-12">
       <span className={`absolute left-0 top-0 flex h-8 w-8 items-center justify-center rounded-full text-[14px] font-extrabold
-        ${done ? 'bg-profit text-[#04170D]' : active ? 'bg-accent text-[#1A0F05] shadow-glow' : 'bg-card2 text-muted ring-1 ring-line'}`}>
+        ${done ? 'bg-profit text-[#04170D]' : active ? 'bg-accent text-white shadow-glow' : 'bg-card2 text-muted ring-1 ring-line'}`}>
         {done ? <Check className="h-4 w-4" strokeWidth={3} /> : n}
       </span>
       <div className={`pt-1 text-[15px] font-bold ${active || done ? 'text-ink' : 'text-muted'}`}>{title}</div>

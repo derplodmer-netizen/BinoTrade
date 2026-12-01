@@ -3,23 +3,32 @@
 @tailwind utilities;
 
 :root { color-scheme: dark; }
-html, body { background: #0E0F12; color: #ECEDEF; -webkit-font-smoothing: antialiased; }
+html, body { background: #04060C; color: #F2F5FF; -webkit-font-smoothing: antialiased; }
 body {
   overscroll-behavior: none; -webkit-tap-highlight-color: transparent;
   font-feature-settings: 'tnum' 1, 'ss01' 1;   /* tabular figures: prices and amounts line up */
-  background-image: radial-gradient(120% 60% at 50% -10%, rgba(232,137,63,0.16) 0%, rgba(232,137,63,0.04) 40%, transparent 70%);
+  /* deep-space backdrop: a blue glow from the top and a sparse star field */
+  background-image:
+    radial-gradient(90% 50% at 50% -8%, rgba(61,123,255,0.28) 0%, rgba(61,123,255,0.06) 45%, transparent 70%),
+    radial-gradient(1px 1px at 12% 18%, rgba(255,255,255,0.55), transparent 60%),
+    radial-gradient(1px 1px at 78% 9%, rgba(255,255,255,0.45), transparent 60%),
+    radial-gradient(1.5px 1.5px at 64% 34%, rgba(170,200,255,0.5), transparent 60%),
+    radial-gradient(1px 1px at 28% 52%, rgba(255,255,255,0.35), transparent 60%),
+    radial-gradient(1px 1px at 88% 61%, rgba(255,255,255,0.4), transparent 60%),
+    radial-gradient(1.5px 1.5px at 8% 78%, rgba(170,200,255,0.4), transparent 60%),
+    radial-gradient(1px 1px at 52% 88%, rgba(255,255,255,0.3), transparent 60%);
   background-repeat: no-repeat; background-attachment: fixed;
 }
 * { scrollbar-width: none; }
 *::-webkit-scrollbar { display: none; }
 input[type='number']::-webkit-inner-spin-button { -webkit-appearance: none; }
-:focus-visible { outline: 2px solid #E8893F; outline-offset: 2px; border-radius: 10px; }
+:focus-visible { outline: 2px solid #5B92FF; outline-offset: 2px; border-radius: 10px; }
 
 /* hairline gradient border for key surfaces */
 .edge { position: relative; isolation: isolate; }
 .edge::before {
   content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; z-index: -1;
-  background: linear-gradient(160deg, rgba(232,137,63,0.45), rgba(255,255,255,0.06) 35%, rgba(255,255,255,0.02));
+  background: linear-gradient(160deg, rgba(91,146,255,0.6), rgba(255,255,255,0.07) 35%, rgba(61,123,255,0.18));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none;
 }

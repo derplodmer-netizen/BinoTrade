@@ -9,7 +9,13 @@ import pytest
 from app.brokers.base import AssetInfo
 from app.brokers.binodex.crypto import TokenCipher
 from app.brokers.binodex.errors import BinoDexBadResponse, BinoDexRelinkRequired
-from app.brokers.binodex.types import BinaryPair, BrokerTrade, Restrictions, parse_candles, ts_seconds
+from app.brokers.binodex.types import (
+    BinaryPair,
+    BrokerTrade,
+    Restrictions,
+    parse_candles,
+    ts_seconds,
+)
 from app.brokers.mock import MockBrokerAdapter
 from app.trading import indicators as ta
 from app.trading.scanner import AssetScanner, filter_assets
@@ -171,3 +177,14 @@ def test_token_cipher_rotation_and_lost_key():
     assert TokenCipher(f"{new},{old}").decrypt(enc) == "secret-token"
     with pytest.raises(BinoDexRelinkRequired):
         TokenCipher(new).decrypt(enc)
+
+
+def test_signal_grading_on_close_candle():
+    from app.brokers.base import Candle
+    from app.trading.signal_engine import grade
+    ks = [Candle(t=1000 + i * 5000, o=1.0, h=1.0, l=1.0, c=1.0 + i * 0.001) for i in range(10)]
+    close_ms = 1000 + 6 * 5000          # candle #5 ends exactly at the close
+    assert grade("up", 1.0, ks, close_ms) == ("WIN", ks[5].c)
+    assert grade("down", 1.0, ks, close_ms)[0] == "LOSS"
+    assert grade("up", ks[5].c, ks, close_ms)[0] == "DRAW"
+    assert grade("up", 1.0, ks, close_ms + 60_000) is None      # candles do not reach the close yet

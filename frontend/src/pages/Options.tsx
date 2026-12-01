@@ -5,7 +5,8 @@ import { type Asset, AssetPicker } from '../components/AssetPicker'
 import { AutoTradePanel } from '../components/AutoTradePanel'
 import { BrokerLink } from '../components/BrokerLink'
 import { CandleChart, type CandleRow } from '../components/Chart'
-import { SignalPanel } from '../components/SignalPanel'
+import { BrandMark } from '../components/Brand'
+import { SignalPanel, SignalStats } from '../components/SignalPanel'
 import { Badge, Card, Disabled, ErrorState, Loading, SectionTitle, Segmented } from '../components/ui'
 import { api } from '../lib/api'
 import { expiryLabel, price } from '../lib/format'
@@ -62,21 +63,31 @@ export default function OptionsPage() {
 
   return (
     <div className="space-y-3">
-      <AccountBar me={m} />
+      <Card tone="hero" className="space-y-4 p-5">
+        <div className="flex items-center gap-3">
+          <BrandMark size={40} />
+          <div>
+            <h1 className="text-[22px] font-extrabold leading-tight tracking-tight">Сигналы на опционы</h1>
+            <p className="text-[13px] text-muted">Направление, время входа и закрытия. Сделку открываешь сам.</p>
+          </div>
+        </div>
+        <SignalStats />
+      </Card>
       {needLink && <BrokerLink compact />}
 
       <Segmented value={mode} onChange={setMode} options={[
-        { value: 'signal', label: 'SIGNAL MODE' }, { value: 'auto', label: 'AUTO TRADE' }]} />
+        { value: 'signal', label: 'Сигналы' }, { value: 'auto', label: 'Автоторговля' }]} />
+      {mode === 'auto' && <AccountBar me={m} />}
 
-      <SectionTitle right={<span className="text-[11px] text-muted">мин. выплата {c.min_payout}%</span>}>Инструмент</SectionTitle>
+      <SectionTitle right={<span className="text-[11px] text-muted">выплата от {c.min_payout}%</span>}>Пара</SectionTitle>
       <AssetPicker expiry={exp} selected={assetId} onSelect={(id, a) => { setAssetId(id); setAsset(a ?? null) }} />
       {asset && assetId !== null && <AssetChart asset={asset} />}
 
-      <SectionTitle>Экспирация</SectionTitle>
+      <SectionTitle>Время сделки</SectionTitle>
       <Segmented value={exp} onChange={(v) => setExpiry(v)}
         options={c.expiries.map((e) => ({ value: e, label: expiryLabel(e), disabled: asset ? e < asset.min_expiry || e > asset.max_expiry : false }))} />
 
-      <SectionTitle>{mode === 'signal' ? 'Signal Mode' : 'Auto Trade'}</SectionTitle>
+      <SectionTitle>{mode === 'signal' ? 'Сигнал' : 'Автоторговля'}</SectionTitle>
       {mode === 'signal'
         ? <SignalPanel assetId={assetId} expiry={exp} enabled={c.signal_mode} cost={m.app.features.signal_token_cost} />
         : <AutoTradePanel cfg={c} assetId={assetId} expiry={exp} enabled={c.auto_trading} killSwitch={m.kill_switch} />}
