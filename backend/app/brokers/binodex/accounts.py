@@ -137,6 +137,8 @@ class BrokerAccountService:
         self.partner_code = partner_code or None
         self.require_partner_client = require_partner_client
         self.partner_api = partner_api        # PartnerApiClient | None: second attribution check
+        # async (user_id, external_user_id, [deposit numbers]) -> None; set by the container (token bonus)
+        self.on_new_deposits = None
         self._locks: dict[int, asyncio.Lock] = {}
 
     def _lock(self, user_id: int) -> asyncio.Lock:
@@ -213,6 +215,8 @@ class BrokerAccountService:
                 if acc is None:
                     acc = BrokerAccount(user_id=user_id, broker=BROKER, linked_at=utcnow())
                     s.add(acc)
+                if acc.external_user_id != result.user.id:
+                    acc.deposits_count = None        # another Binodex account: new deposit baseline
                 acc.external_user_id = result.user.id
                 acc.email = email
                 profile = dict(result.user.raw)
@@ -228,9 +232,21 @@ class BrokerAccountService:
                 acc.link_method = method
                 acc.is_partner_client = bool(partner)
                 self._store_tokens(acc, result.tokens)
+                need_baseline = acc.deposits_count is None
                 await s.flush()
                 log.info("user %s linked binodex account %s", user_id, result.user.id)
-                return _public(acc)
+                linked = _public(acc)
+        if need_baseline:
+            # deposit baseline at link time: only deposits made after linking earn the token bonus
+            try:
+                summary = await self.client.payments_summary(result.tokens.access_token)
+                async with session_scope() as s:
+                    acc = await s.get(BrokerAccount, (user_id, BROKER))
+                    if acc is not None and acc.deposits_count is None:
+                        acc.deposits_count = int(summary["deposits"]["count"])
+            except BinoDexError as exc:
+                log.info("deposit baseline for %s unavailable: %s", user_id, exc.message)
+        return linked
 
     async def unlink(self, user_id: int) -> None:
         # broker-web logout only drops cookies: BinoDex has no revoke endpoint in the official code.
@@ -268,14 +284,27 @@ class BrokerAccountService:
                 acc.demo_total_cents = int(round(user.demo.total * 100))
                 acc.balance_checked_at = utcnow()
         # Deposits: lifetime count from the payments summary (a user who deposited and lost it still counts).
+        new_deposits: list[int] = []
+        ext_id = None
         try:
             summary = await self.client.payments_summary(await self.access_token(user_id))
+            count = int(summary["deposits"]["count"])
             async with session_scope() as s:
-                acc = await s.get(BrokerAccount, (user_id, BROKER))
+                acc = await s.get(BrokerAccount, (user_id, BROKER), with_for_update=True)
                 if acc is not None:
-                    acc.deposits_count = int(summary["deposits"]["count"])
+                    # Deposits made after linking (on the Binodex site) earn the bonus; the first reading is the
+                    # baseline, so deposits made before linking do not.
+                    if acc.deposits_count is not None and count > acc.deposits_count:
+                        new_deposits = list(range(acc.deposits_count + 1, count + 1))
+                    acc.deposits_count = count
+                    ext_id = acc.external_user_id
         except BinoDexError as exc:   # older API hosts may lack the route: keep the previous value
             log.info("payments summary for %s unavailable: %s", user_id, exc.message)
+        if new_deposits and self.on_new_deposits is not None:
+            try:
+                await self.on_new_deposits(user_id, ext_id, new_deposits)
+            except Exception:
+                log.exception("deposit bonus for %s failed", user_id)
 
         def side(b):
             return {"available": b.available, "held": b.held, "total": b.total}
