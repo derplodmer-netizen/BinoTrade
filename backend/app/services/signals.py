@@ -1,4 +1,10 @@
-"""Signal Mode (OPTIONS): on-demand analysis, decision window, acceptance and execution intent.
+"""Signal Mode (OPTIONS): on-demand analysis that issues a signal — direction, entry window and close time.
+
+The product flow is "signal only": the user gets the direction, enters by hand on Binodex before `enter_by`
+(the decision window) and the position closes at `close_at` = created_at + expiry. After the close the signal is
+graded on the same broker's 5-second candles (WIN / LOSS / DRAW) — see `evaluate`. Tokens are charged when a
+signal is issued (key spend:signal:<id>); "no signal" is free. The accept/execute path below is kept for API
+compatibility but the mini app no longer uses it.
 
 Flow:
   request  -> scanner analyses real candles; no conditions met -> "no signal" with reasons (free);
@@ -23,6 +29,7 @@ from ..core.db import session_scope
 from ..models import MarketQuote, Signal, SignalHistory, TradeOrder, utcnow
 from ..tokens.service import InsufficientTokens
 from ..trading.scanner import AssetScanner, filter_assets
+from ..trading.signal_engine import grade
 from .users import add_activity, anon_name
 
 log = logging.getLogger("signals")
@@ -35,10 +42,20 @@ class SignalError(Exception):
         self.code, self.message, self.status = code, message, status
 
 
+def _aware(dt, ref):
+    return dt if dt.tzinfo else dt.replace(tzinfo=ref.tzinfo)
+
+
+def close_at(s: Signal, ref):
+    return _aware(s.created_at, ref) + timedelta(seconds=s.expiry_sec or 0)
+
+
 def signal_view(s: Signal, now=None) -> dict:
     now = now or utcnow()
-    exp = s.expires_at if s.expires_at.tzinfo else s.expires_at.replace(tzinfo=now.tzinfo)
-    return {"id": s.id, "market": s.market, "asset_id": s.asset_id, "symbol": s.symbol, "is_otc": s.is_otc,
+    exp = _aware(s.expires_at, now)
+    a = s.analysis or {}
+    return {"enter_by": exp.isoformat(), "close_at": close_at(s, now).isoformat(), "result": a.get("result"),
+            "close_price": a.get("close_price"), "link": a.get("link"), "id": s.id, "market": s.market, "asset_id": s.asset_id, "symbol": s.symbol, "is_otc": s.is_otc,
             "direction": s.direction, "price": str(s.price), "timeframe": s.timeframe, "expiry_sec": s.expiry_sec,
             "payout": s.payout, "risk": s.risk, "basis": s.basis, "summary": (s.analysis or {}).get("summary"),
             "analysis": (s.analysis or {}).get("indicators"), "status": s.status,
@@ -77,15 +94,22 @@ async def request_option_signal(c, user_id: int, asset_id: int | None, expiry_se
     best, reasons, errors = await AssetScanner().best(c.market, cands, expiry_sec, int(now.timestamp() * 1000))
     if best is None:
         return {"signal": None, "reasons": reasons}
+    signal_id = str(uuid.uuid4())
+    cost = eff.signal_token_cost
+    try:
+        await c.tokens.spend(user_id, cost, "signal", signal_id)
+    except InsufficientTokens as exc:
+        raise SignalError("no_tokens", f"Нужно {cost} ток. на сигнал, на балансе {exc.balance}", 402) from exc
 
     sig, a = best.signal, best.asset
     from datetime import datetime, timezone
     quote_ts = datetime.fromtimestamp(sig.quote_ts_ms / 1000, timezone.utc)
-    row = Signal(id=str(uuid.uuid4()), market="options", user_id=user_id, broker=c.market.name, asset_id=a.asset_id,
+    link = await trade_link(c, {"symbol": a.symbol, "is_otc": a.is_otc, "expiry_sec": expiry_sec}, None, None)
+    row = Signal(id=signal_id, market="options", tokens_charged=cost, user_id=user_id, broker=c.market.name, asset_id=a.asset_id,
                  symbol=a.symbol, is_otc=a.is_otc, direction=sig.direction, timeframe=sig.timeframe,
                  expiry_sec=expiry_sec, price=Decimal(str(sig.price)), payout=a.payout, risk=sig.risk,
                  analysis={"summary": sig.summary, "indicators": sig.indicators, "strength": sig.strength,
-                           "strategy": sig.strategy},
+                           "strategy": sig.strategy, "link": link},
                  basis=sig.basis, status="ACTIVE", quote_ts=quote_ts, created_at=now,
                  expires_at=now + timedelta(seconds=eff.signal_decision_window))
     async with session_scope() as s:
@@ -180,6 +204,39 @@ async def expire_old() -> int:
         res = await s.execute(update(Signal).where(Signal.status == "ACTIVE", Signal.expires_at < now)
                               .values(status="EXPIRED"))
         return res.rowcount or 0
+
+
+async def evaluate(c, user_id: int, signal_id: str) -> dict:
+    """Grade an issued signal after its close time on the broker's 5s candles: the close of the last candle that
+    ends by `close_at` against the signal price. Until the candles cover the close time the result stays None."""
+    now = utcnow()
+    async with session_scope() as s:
+        sig = await s.get(Signal, signal_id)
+        if sig is None or sig.user_id != user_id:
+            raise SignalError("not_found", "Сигнал не найден", 404)
+        view = signal_view(sig, now)
+        closes = close_at(sig, now)
+        if view["result"] or now < closes + timedelta(seconds=3) or c.market is None or not sig.expiry_sec:
+            return view
+        asset_id, direction, entry = sig.asset_id, sig.direction, float(sig.price)
+    from ..brokers.base import BrokerError
+    try:
+        candles = await c.market.candles(asset_id, "5s", 120)
+    except BrokerError as exc:
+        log.info("signal grading: candles unavailable: %s", exc)
+        return view
+    graded = grade(direction, entry, candles, int(closes.timestamp() * 1000))
+    if graded is None:
+        return view
+    result, close_price = graded
+    async with session_scope() as s:
+        sig = await s.get(Signal, signal_id, with_for_update=True)
+        a = dict(sig.analysis or {})
+        if not a.get("result"):
+            a.update(result=result, close_price=close_price)
+            sig.analysis = a
+            s.add(SignalHistory(signal_id=sig.id, status=result, note=f"close={close_price}"))
+        return signal_view(sig, utcnow())
 
 
 async def history(user_id: int, limit: int = 50) -> list[dict]:

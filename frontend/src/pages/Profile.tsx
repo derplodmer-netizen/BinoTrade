@@ -166,7 +166,7 @@ export default function ProfilePage() {
 
       <SectionTitle>Безопасность торговли</SectionTitle>
       <Card>
-        <Toggle checked={m.kill_switch} onChange={(on) => kill.mutate(on)} label={<span>Личный стоп торговли<span className="block text-[11.5px] text-muted">Останавливает все мои AUTO TRADE сессии и запрещает новые</span></span>} />
+        <Toggle checked={m.kill_switch} onChange={(on) => kill.mutate(on)} label={<span>Личный стоп торговли<span className="block text-[11.5px] text-muted">Останавливает все мои сессии автоторговли и запрещает новые</span></span>} />
       </Card>
 
       <SectionTitle>Разделы</SectionTitle>

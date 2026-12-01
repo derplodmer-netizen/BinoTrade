@@ -161,3 +161,14 @@ def analyze_option(symbol: str, htf: Sequence, ltf: Sequence, expiry_sec: int, n
                     "ema8": e8, "ema21": e21, "level": level, "level_room_atr": room, "score": score,
                     "votes": agree, "risks": risks},
     )
+
+
+def grade(direction: str, entry: float, candles, close_ms: int) -> tuple[str, float] | None:
+    """WIN / LOSS / DRAW from the close of the last 5s candle that ends by close_ms; None on a data gap."""
+    done = [k for k in candles if k.t + 5000 <= close_ms]
+    if not done or done[-1].t + 10_000 < close_ms:      # no candle near the close: do not guess
+        return None
+    close_price = done[-1].c
+    if close_price == entry:
+        return "DRAW", close_price
+    return ("WIN" if (close_price > entry) == (direction == "up") else "LOSS"), close_price

@@ -30,7 +30,7 @@ function ActiveSession({ s }: { s: Session }) {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 font-semibold">
           <span className="relative flex h-2.5 w-2.5"><span className="absolute h-full w-full animate-ping rounded-full bg-profit opacity-60" /><span className="relative h-2.5 w-2.5 rounded-full bg-profit" /></span>
-          AUTO TRADE · сессия #{s.id}
+          Автоторговля · сессия #{s.id}
         </div>
         <AccountBadge account={s.account} />
       </div>
@@ -111,7 +111,7 @@ export function AutoTradePanel({ cfg, assetId, expiry, enabled, killSwitch }: {
     onError: (e) => showToast(errorText(e), 'error'),
   })
 
-  if (!enabled) return <Notice kind="warn">AUTO TRADE отключён администратором.</Notice>
+  if (!enabled) return <Notice kind="warn">Автоторговля отключена администратором.</Notice>
   if (cfg.kill_switch) return <Notice kind="danger">Торговля временно остановлена администратором.</Notice>
   if (active.data?.session) return <ActiveSession s={active.data.session} />
   if (killSwitch) return <Notice kind="warn">Включён личный стоп торговли. Выключи его в профиле, чтобы запускать сессии.</Notice>
@@ -148,7 +148,7 @@ export function AutoTradePanel({ cfg, assetId, expiry, enabled, killSwitch }: {
         <div className="grid grid-cols-2 gap-2">
           <Button variant="secondary" onClick={() => setPreview(null)}>Изменить</Button>
           <Button loading={start.isPending} disabled={real && !realOk}
-            onClick={async () => { if (!real || (await confirmDialog('Запустить AUTO TRADE на реальном счёте?'))) start.mutate() }}>
+            onClick={async () => { if (!real || (await confirmDialog('Запустить автоторговлю на реальном счёте?'))) start.mutate() }}>
             <Play className="h-4 w-4" /> Запустить
           </Button>
         </div>

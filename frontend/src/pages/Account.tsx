@@ -24,7 +24,7 @@ export function TokensPage() {
       <Card>
         <div className="text-[12px] text-muted">Баланс токенов BinoTrade</div>
         <div className="mt-1 font-mono text-[30px] font-bold">{d.balance}</div>
-        <div className="mt-2 text-[12px] text-muted">Принятие сигнала — {d.prices.signal} ток. · запуск AUTO TRADE — {d.prices.auto_trade_session} ток.</div>
+        <div className="mt-2 text-[12px] text-muted">Сигнал — {d.prices.signal} ток. · запуск автоторговли — {d.prices.auto_trade_session} ток.</div>
         <div className="mt-2 text-[11px] text-muted">Токены — внутренняя единица приложения для оплаты функций. Не криптовалюта и не финансовый актив.</div>
       </Card>
       <Segmented value={kind} onChange={setKind} options={[
@@ -125,7 +125,7 @@ export function StatsPage() {
           <p className="px-1 text-[11px] text-muted">Только подтверждённые брокером результаты. DEMO, REAL и MOCK считаются отдельно.</p>
         </>
       )}
-      <SectionTitle>Сессии AUTO TRADE</SectionTitle>
+      <SectionTitle>Сессии автоторговли</SectionTitle>
       {(sessions.data?.items ?? []).filter((s: any) => acc === 'signals' || s.account === acc).slice(0, 15).map((s: any) => (
         <Card key={s.id} className="flex items-center justify-between py-3">
           <div><div className="text-[14px]">#{s.id} · {s.wins}W / {s.losses}L</div><div className="text-[11.5px] text-muted">{dateTime(s.started_at)} · {s.stop_text ?? s.status}</div></div>

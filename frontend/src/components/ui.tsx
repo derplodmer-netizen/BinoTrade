@@ -5,7 +5,7 @@ import { ApiError, errorText } from '../lib/api'
 // Surfaces: `card` for regular blocks, `hero` (gradient hairline + lift) for the one key block of a screen.
 export function Card({ children, className = '', tone = 'card' }: { children: ReactNode; className?: string; tone?: 'card' | 'hero' | 'flat' }) {
   const t = tone === 'hero' ? 'edge bg-gradient-to-b from-card2 to-card shadow-lift'
-    : tone === 'flat' ? 'bg-card/60' : 'border border-line/70 bg-card'
+    : tone === 'flat' ? 'bg-card/60' : 'border border-white/[0.07] bg-card/80 backdrop-blur-md'
   return <div className={`rounded-xl2 p-4 ${t} ${className}`}>{children}</div>
 }
 
@@ -26,7 +26,7 @@ type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 export function Button({ variant = 'primary', loading, full, className = '', children, disabled, ...rest }: BtnProps) {
   const styles: Record<string, string> = {
-    primary: 'bg-gradient-to-b from-[#F09A55] to-accent text-[#1A0F05] shadow-glow hover:brightness-105',
+    primary: 'bg-gradient-to-b from-[#6A9DFF] to-[#2F66F0] text-white shadow-glow hover:brightness-110',
     secondary: 'bg-card2 text-ink border border-line hover:border-muted/40',
     ghost: 'text-muted hover:text-ink',
     danger: 'bg-loss/12 text-loss border border-loss/30',
@@ -69,7 +69,7 @@ export function Segmented<T extends string | number>({ value, options, onChange 
           disabled={o.disabled}
           onClick={() => onChange(o.value)}
           className={`flex-1 rounded-[10px] py-2 text-[13px] font-bold transition disabled:opacity-30 ${
-            o.value === value ? 'bg-card2 text-ink shadow-[inset_0_0_0_1px_rgba(232,137,63,0.35)]' : 'text-muted hover:text-ink'
+            o.value === value ? 'bg-card2 text-ink shadow-[inset_0_0_0_1px_rgba(91,146,255,0.5)]' : 'text-muted hover:text-ink'
           }`}
         >
           {o.label}

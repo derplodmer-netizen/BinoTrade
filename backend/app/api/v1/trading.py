@@ -112,6 +112,12 @@ async def signals_history(p: Principal = Depends(member), limit: int = Query(50,
     return {"items": await signal_svc.history(p.user.id, limit)}
 
 
+@router.get("/signals/item/{signal_id}", tags=["signals"])
+async def signal_item(signal_id: str, p: Principal = Depends(member), c=Depends(container)):
+    """An issued signal; after its close time it carries the result graded on the broker's candles."""
+    return {"signal": await signal_svc.evaluate(c, p.user.id, signal_id)}
+
+
 @router.get("/signals/orders/{order_id}", tags=["signals"])
 async def signal_order(order_id: int, p: Principal = Depends(member)):
     """Status of an accepted signal's order (the executor sends it within about a second)."""
