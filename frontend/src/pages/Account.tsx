@@ -1,11 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDownToLine, Copy, Share2 } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
 import { useState } from 'react'
 import { Button, Card, Empty, ErrorState, Loading, SectionTitle, Segmented, Stat } from '../components/ui'
-import { api } from '../lib/api'
+import { api, errorText } from '../lib/api'
 import { dateTime, money, pnlClass } from '../lib/format'
-import { openTelegram } from '../lib/telegram'
+import { openExternal, openTelegram } from '../lib/telegram'
 import { useApp } from '../store/app'
 
 const KIND: Record<string, string> = {
@@ -15,34 +14,39 @@ const KIND: Record<string, string> = {
 }
 
 // How deposits turn into tokens: the same formula the server applies (services/misc.deposit_tokens).
-function DepositTokens({ perUsd, flat, onDeposit }: { perUsd: number; flat: number; onDeposit: () => void }) {
-  const off = perUsd <= 0 && flat <= 0
-  const examples = [10, 50, 100, 500]
+// Deposits are made on the Binodex site; the server counts completed deposits (payments summary) and credits
+// a fixed bonus for each one made after the account was linked.
+function DepositTokens({ flat, onDeposit, onCheck, checking }: { flat: number; onDeposit: () => void; onCheck: () => void; checking: boolean }) {
+  const off = flat <= 0
+  const examples = [1, 2, 5, 10]
   return (
     <Card className="space-y-4">
       <div>
         <div className="text-[16px] font-bold">Токены за пополнение счёта</div>
         <p className="mt-1 text-[13px] leading-relaxed text-muted">
           {off ? 'Сейчас токены за пополнение не начисляются.'
-            : `Пополняешь счёт Binodex через кассу в приложении — получаешь токены: ${perUsd > 0 ? `${perUsd} ток. за каждый полный $1` : ''}${perUsd > 0 && flat > 0 ? ' и ' : ''}${flat > 0 ? `${flat} ток. бонусом за каждое пополнение` : ''}.`}
+            : `За каждое пополнение реального счёта Binodex — ${flat} ток. Сумма пополнения на бонус не влияет.`}
         </p>
       </div>
       {!off && (
         <div className="overflow-hidden rounded-[14px] border border-white/[0.07]">
-          <div className="grid grid-cols-2 bg-card2 px-4 py-2 text-[12px] font-semibold text-muted"><span>Пополнение</span><span className="text-right">Токены</span></div>
-          {examples.map((usd) => (
-            <div key={usd} className="grid grid-cols-2 border-t border-white/[0.05] px-4 py-2.5 text-[14px]">
-              <span className="font-semibold">${usd}</span><span className="text-right font-extrabold text-accent">+{usd * perUsd + flat}</span>
+          <div className="grid grid-cols-2 bg-card2 px-4 py-2 text-[12px] font-semibold text-muted"><span>Пополнений</span><span className="text-right">Токены</span></div>
+          {examples.map((n) => (
+            <div key={n} className="grid grid-cols-2 border-t border-white/[0.05] px-4 py-2.5 text-[14px]">
+              <span className="font-semibold">{n}</span><span className="text-right font-extrabold text-accent">+{n * flat}</span>
             </div>
           ))}
         </div>
       )}
       <ol className="space-y-2 text-[13px] text-muted">
-        <li><span className="font-bold text-ink">1.</span> Открой «Профиль» → «Пополнить» и внеси депозит в кассе Binodex.</li>
-        <li><span className="font-bold text-ink">2.</span> Когда Binodex зачислит платёж, сервер проверит его и начислит токены. Обычно это занимает минуту.</li>
-        <li><span className="font-bold text-ink">3.</span> Токены за один платёж начисляются один раз. Пополнения на сайте Binodex в обход приложения не учитываются.</li>
+        <li><span className="font-bold text-ink">1.</span> Нажми «Пополнить счёт» — откроется касса на сайте Binodex. Войди в тот же аккаунт, что подключён к BinoTrade.</li>
+        <li><span className="font-bold text-ink">2.</span> Когда Binodex зачислит платёж, вернись сюда и нажми «Проверить пополнение». Сервер также проверяет сам, но реже.</li>
+        <li><span className="font-bold text-ink">3.</span> Бонус даётся за пополнения, сделанные после подключения аккаунта, по одному разу за каждое.</li>
       </ol>
-      <Button full onClick={onDeposit}><ArrowDownToLine className="h-4 w-4" /> Пополнить счёт</Button>
+      <div className="grid grid-cols-2 gap-2">
+        <Button onClick={onDeposit}><ArrowDownToLine className="h-4 w-4" /> Пополнить счёт</Button>
+        <Button variant="secondary" onClick={onCheck} loading={checking}>Проверить пополнение</Button>
+      </div>
       <p className="text-[11px] text-muted">Токены — внутренняя единица BinoTrade для оплаты сигналов и автоторговли. Это не деньги и не криптовалюта: их нельзя вывести или обменять.</p>
     </Card>
   )
@@ -50,8 +54,24 @@ function DepositTokens({ perUsd, flat, onDeposit }: { perUsd: number; flat: numb
 
 export function TokensPage() {
   const [kind, setKind] = useState<string>('')
-  const nav = useNavigate()
+  const qc = useQueryClient()
+  const showToast = useApp((s) => s.showToast)
+  const status = useQuery({ queryKey: ['broker-status'], queryFn: () => api<any>('/broker/status') })
   const q = useQuery({ queryKey: ['tokens', kind], queryFn: () => api<any>(`/tokens${kind ? `?kind=${kind}` : ''}`) })
+  // reading the balance makes the server re-count deposits and credit the bonus for new ones
+  const check = useMutation({
+    mutationFn: async () => {
+      const before = q.data?.balance ?? 0
+      await api('/broker/balance')
+      const after = await api<any>('/tokens')
+      return after.balance - before
+    },
+    onSuccess: (delta) => {
+      qc.invalidateQueries({ queryKey: ['tokens'] }); qc.invalidateQueries({ queryKey: ['me'] })
+      showToast(delta > 0 ? `Пополнение найдено, +${delta} ток.` : 'Новых пополнений пока нет. Если только что пополнил — проверь через минуту', delta > 0 ? 'ok' : 'info')
+    },
+    onError: (e) => showToast(errorText(e), 'error'),
+  })
   if (q.isLoading) return <Loading />
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />
   const d = q.data
@@ -65,7 +85,9 @@ export function TokensPage() {
           <div className="rounded-[14px] bg-bg/50 px-3 py-2.5"><div className="text-[18px] font-extrabold">{d.prices.auto_trade_session}</div><div className="text-[11.5px] text-muted">ток. за сессию автоторговли</div></div>
         </div>
       </Card>
-      <DepositTokens perUsd={d.deposit?.per_usd ?? 0} flat={d.deposit?.flat_bonus ?? 0} onDeposit={() => nav('/profile')} />
+      <DepositTokens flat={d.deposit?.flat_bonus ?? 0} checking={check.isPending}
+        onDeposit={() => openExternal(`${(status.data?.platform_url || 'https://binodex.app').replace(/\/$/, '')}/?deposit=crypto`)}
+        onCheck={() => check.mutate()} />
       <SectionTitle>История</SectionTitle>
       <Segmented value={kind} onChange={setKind} options={[
         { value: '', label: 'Все' }, { value: 'spend', label: 'Списания' }, { value: 'refund', label: 'Возвраты' }, { value: 'referral', label: 'Бонусы' }]} />

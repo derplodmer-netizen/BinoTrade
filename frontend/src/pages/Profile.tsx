@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDownToLine, ArrowUpFromLine, ChevronRight, Coins, LifeBuoy, LogOut, ShieldAlert, Shield, Users } from 'lucide-react'
-import { lazy, Suspense, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BrokerLink } from '../components/BrokerLink'
 import { Button, Card, ErrorState, Field, Input, Loading, Notice, SectionTitle, Stat, Toggle } from '../components/ui'
@@ -10,7 +10,6 @@ import { useMe } from '../lib/hooks'
 import { confirmDialog, haptic, openExternal, openTelegram } from '../lib/telegram'
 import { useApp } from '../store/app'
 
-const PayPanel = lazy(() => import('../components/PayPanel'))
 const siteCashier = (platformUrl: string | undefined, mode: 'deposit' | 'withdraw') => {
   const base = (platformUrl || 'https://binodex.app').replace(/\/$/, '')
   return mode === 'deposit' ? `${base}/?deposit=crypto` : base
@@ -31,7 +30,6 @@ function BalanceCard() {
   const bal = useQuery({ queryKey: ['balance'], queryFn: () => api<any>('/broker/balance'), retry: 1 })
   const qc = useQueryClient()
   const showToast = useApp((s) => s.showToast)
-  const [pay, setPay] = useState<'deposit' | 'withdraw' | null>(null)
   const topup = useMutation({
     mutationFn: () => api<any>('/broker/binodex/demo-topup', { method: 'POST' }),
     onSuccess: (r) => {
@@ -53,24 +51,13 @@ function BalanceCard() {
       </div>
       <div className="text-[11.5px] text-muted">Мин. сделка {money(d.min_trade_amount)} · уровень {d.level || '—'}</div>
       <div className="grid grid-cols-2 gap-2">
-        <Button variant="secondary" onClick={() => setPay('deposit')}><ArrowDownToLine className="h-4 w-4" /> Пополнить</Button>
-        <Button variant="secondary" onClick={() => setPay('withdraw')}><ArrowUpFromLine className="h-4 w-4" /> Вывести</Button>
+        <Button variant="secondary" onClick={() => openExternal(siteCashier(status.data?.platform_url, 'deposit'))}><ArrowDownToLine className="h-4 w-4" /> Пополнить</Button>
+        <Button variant="secondary" onClick={() => openExternal(siteCashier(status.data?.platform_url, 'withdraw'))}><ArrowUpFromLine className="h-4 w-4" /> Вывести</Button>
       </div>
       {Number(d.demo.total ?? d.demo.available) <= 10 && (
         <Button variant="ghost" full onClick={() => topup.mutate()} loading={topup.isPending}>Пополнить демо-счёт</Button>
       )}
-      {pay && (
-        <div className="overflow-hidden rounded-xl border border-line">
-          <Suspense fallback={<Loading text="Открываем кассу…" />}>
-            <PayPanel mode={pay} clientId={status.data?.client_id} platformUrl={status.data?.platform_url} onClose={() => setPay(null)} />
-          </Suspense>
-        </div>
-      )}
-      {pay && (
-        <button className="w-full text-center text-[12.5px] font-semibold text-accent" onClick={() => openExternal(siteCashier(status.data?.platform_url, pay))}>
-          Касса не открывается? {pay === 'deposit' ? 'Пополнить' : 'Вывести'} на сайте Binodex
-        </button>
-      )}
+      <p className="text-[11.5px] text-muted">Пополнение и вывод открываются на сайте Binodex. Войди там в тот же аккаунт, что подключён к BinoTrade.</p>
     </Card>
   )
 }
