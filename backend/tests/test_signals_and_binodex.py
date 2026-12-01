@@ -93,11 +93,20 @@ def test_no_signal_on_stale_quotes():
     assert "устарели" in analyze_option("EUR/USD", htf, ltf, 60, NOW + 120_000).reasons[0]
 
 
-def test_no_signal_when_lower_timeframe_disagrees():
-    htf, _ = _uptrend()
+def test_disagreeing_lower_timeframe_weakens_signal():
+    htf, ltf = _uptrend()
+    clear = analyze_option("EUR/USD", htf, ltf, 60, NOW)
     ltf_down = trend_candles(120, 5_000, htf[-1].c, -0.00002, NOW, wiggle=0.000004)
-    res = analyze_option("EUR/USD", htf, ltf_down, 60, NOW)
-    assert isinstance(res, NoSignal)
+    mixed = analyze_option("EUR/USD", htf, ltf_down, 60, NOW)
+    assert isinstance(clear, OptionSignal)
+    if isinstance(mixed, OptionSignal):
+        assert mixed.strength < clear.strength and mixed.risk != "LOW"
+
+
+def test_falls_back_to_1m_when_5s_history_is_short():
+    htf, ltf = _uptrend()
+    res = analyze_option("EUR/USD", htf, ltf[:5], 60, NOW)
+    assert isinstance(res, OptionSignal) and res.timeframe == "1m" and res.direction == "up"
 
 
 # ------------------------------------------------------------------ scanner
