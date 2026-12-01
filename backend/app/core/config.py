@@ -14,7 +14,7 @@ from __future__ import annotations
 from decimal import Decimal
 from functools import lru_cache
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -102,6 +102,17 @@ class Settings(BaseSettings):
     binodex_watchlist_size: int = 6
     binodex_poll_sec: float = 2.5
     binodex_allow_market_pairs: bool = False     # trading on non-OTC pairs is not verified through the API
+
+    @field_validator("binodex_client_id", "binodex_client_secret", "binodex_token_key", "app_encryption_key",
+                     "binodex_partner_api_key", "bot_token", "admin_bot_token", "jwt_secret", "webhook_secret",
+                     mode="before")
+    @classmethod
+    def _strip_secret(cls, v):
+        """Values pasted into Railway often carry spaces, line breaks or quotes; Binodex then answers
+        'Invalid client credentials'. Strip them."""
+        if isinstance(v, str):
+            v = v.strip().strip('"').strip("'").strip()
+        return v
 
     # ------------------------------------------------------------------ derived
     @property

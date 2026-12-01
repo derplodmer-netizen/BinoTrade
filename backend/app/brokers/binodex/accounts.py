@@ -54,6 +54,12 @@ def classify_login_error(exc: BinoDexApiError) -> "AccountError":
     falls back to the original BinoDex message.
     """
     details = exc.details if isinstance(exc.details, dict) else {}
+    if exc.status == 401 or "client credentials" in (exc.message or "").lower():
+        # Our BINODEX_CLIENT_ID / BINODEX_CLIENT_SECRET were rejected: a server problem, not the user's.
+        log.error("binodex rejected the Broker API client credentials (check BINODEX_CLIENT_ID / "
+                  "BINODEX_CLIENT_SECRET in the cabinet; the secret is shown once and may have been reissued)")
+        return AccountError("server_misconfigured", "Подключение Binodex временно недоступно: сервер не прошёл "
+                                                    "проверку у Binodex. Мы уже разбираемся, попробуй позже.", 503)
     if exc.status == 403:
         return AccountError("account_blocked", "Аккаунт BinoDex заблокирован. Обратись в поддержку BinoDex.", 403)
     if exc.is_rate_limited:
