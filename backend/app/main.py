@@ -28,6 +28,10 @@ async def lifespan(app: FastAPI):
     problems = s.production_problems()
     if problems:
         raise RuntimeError("unsafe configuration: " + "; ".join(problems))
+    if s.access_requires_referral and not s.mock_mode and not s.binodex_partner_api_key:
+        log.warning("ACCESS_REQUIRES_REFERRAL is on but BINODEX_PARTNER_API_KEY is empty: referral attribution relies "
+                    "only on Binodex's is_partner_client flag; set the Partner API key to check accounts registered "
+                    "through BINODEX_REF_LINK")
     init_engine(s.database_url)
     c = build_container(s)
     app.state.container = c
