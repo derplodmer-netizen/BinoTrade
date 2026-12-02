@@ -20,6 +20,13 @@ from ..deps import ApiError, Principal, access_of, container, current_user, ip_r
 router = APIRouter()
 
 
+def deposit_tiers_view(settings) -> list[dict]:
+    from ...tokens.service import parse_tiers
+    tiers = parse_tiers(settings.deposit_token_tiers)
+    return [{"min": lo, "max": (tiers[i + 1][0] - 1) if i + 1 < len(tiers) else None, "tokens": t,
+             "popular": lo == settings.deposit_popular_tier} for i, (lo, t) in enumerate(tiers)]
+
+
 # ------------------------------------------------------------------ auth
 class TelegramAuth(BaseModel):
     init_data: str = Field(min_length=10, max_length=8192)
@@ -128,7 +135,7 @@ async def tokens(p: Principal = Depends(member), c=Depends(container),
     eff = await c.runtime.effective()
     return {"balance": await c.tokens.balance(p.user.id), "total": total,
             "prices": {"signal": eff.signal_token_cost, "auto_trade_session": eff.auto_trade_token_cost},
-            "deposit": {"per_usd": eff.deposit_tokens_per_usd, "flat_bonus": eff.deposit_bonus_tokens},
+            "deposit": {"tiers": deposit_tiers_view(c.settings), "flat_bonus": eff.deposit_bonus_tokens},
             "items": [{"id": r.id, "delta": r.delta, "balance_after": r.balance_after, "kind": r.kind,
                        "reason": r.reason, "at": r.created_at.isoformat()} for r in rows]}
 
