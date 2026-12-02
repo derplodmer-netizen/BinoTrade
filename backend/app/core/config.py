@@ -61,7 +61,7 @@ class Settings(BaseSettings):
     min_asset_payout: int = Field(80, validation_alias=AliasChoices("MIN_ASSET_PAYOUT", "MIN_PAYOUT",
                                                                      "BINODEX_MIN_PAYOUT"))
     default_expiry: int = Field(60, validation_alias=AliasChoices("DEFAULT_EXPIRY", "BINODEX_EXPIRY_SEC"))  # seconds
-    allowed_expiries: str = "60,120,180,300"
+    allowed_expiries: str = "15,30,60,120,180,240,300,900"
     min_stake: Decimal = Decimal("1")
     max_stake: Decimal = Decimal("100")
     max_session_loss: Decimal = Decimal("100")
