@@ -31,7 +31,11 @@ class Bots:
         self.user_dp.include_router(build_user_router(c))
         self.admin = None
         self.admin_dp = None
-        if s.admin_bot_token:
+        same = bool(s.admin_bot_token) and s.admin_bot_token.split(":")[0] == s.bot_token.split(":")[0]
+        if same:
+            # One bot cannot have two webhooks: the admin one would replace the user one and /start would go silent.
+            log.warning("ADMIN_BOT_TOKEN is the same bot as BOT_TOKEN: admin commands run in the main bot")
+        if s.admin_bot_token and not same:
             self.admin = Bot(s.admin_bot_token, default=props)
             self.admin_dp = Dispatcher()
             self.admin_dp.include_router(build_admin_router(c))
