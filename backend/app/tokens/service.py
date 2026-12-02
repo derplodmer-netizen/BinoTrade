@@ -141,3 +141,41 @@ class MemoryTokenStore:
 
     async def has_key(self, key):
         return key in self.keys
+
+
+# ------------------------------------------------------------------ deposit tiers
+def parse_tiers(spec: str) -> list[tuple[int, int]]:
+    """'50:20,100:60' -> [(50, 20), (100, 60)], ascending by the minimum deposit; bad items are skipped."""
+    out = []
+    for item in (spec or "").split(","):
+        lo, _, tokens = item.strip().partition(":")
+        try:
+            lo_i, t_i = int(lo), int(tokens)
+        except ValueError:
+            continue
+        if lo_i > 0 and t_i >= 0:
+            out.append((lo_i, t_i))
+    return sorted(set(out))
+
+
+def tokens_for_deposit(amount_usd: float, tiers: list[tuple[int, int]]) -> int:
+    best = 0
+    for lo, tokens in tiers:
+        if amount_usd >= lo:
+            best = tokens
+    return best
+
+
+def split_new_deposits(new_count: int, total_delta: float | None, last_sum: float | None) -> list[float | None]:
+    """Amounts of the deposits made since the last reading. The summary gives the lifetime total and the last
+    deposit's sum: one new deposit = its sum; several = the last one exactly, the others share the rest equally.
+    None for an amount that cannot be known (no totals in the response)."""
+    if new_count <= 0:
+        return []
+    if total_delta is None or total_delta <= 0:
+        return [None] * new_count
+    if new_count == 1:
+        return [float(last_sum) if last_sum else float(total_delta)]
+    last = float(last_sum) if last_sum and last_sum <= total_delta else total_delta / new_count
+    rest = max(0.0, total_delta - last) / (new_count - 1)
+    return [rest] * (new_count - 1) + [last]

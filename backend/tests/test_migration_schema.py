@@ -1,4 +1,4 @@
-"""The hand-written Alembic baseline must create exactly the tables and columns declared in app/models.py
+"""The hand-written Alembic baseline plus later add_column revisions must create exactly the tables and columns declared in app/models.py
 (static check by AST, so it runs without a database)."""
 import ast
 from pathlib import Path
@@ -35,6 +35,13 @@ def _migration():
                     elif f == "fk_user":
                         cols.add(a.args[0].value if a.args else "user_id")
             out[call.args[0].value] = cols
+    # later revisions: add_column("table", sa.Column("name", ...))
+    for path in sorted((ROOT / "alembic" / "versions").glob("0*.py")):
+        if path.name == "0001_initial.py":
+            continue
+        for call in ast.walk(ast.parse(path.read_text())):
+            if isinstance(call, ast.Call) and getattr(call.func, "attr", None) == "add_column":
+                out[call.args[0].value].add(call.args[1].args[0].value)
     return out
 
 
