@@ -116,14 +116,26 @@ def create_app() -> FastAPI:
         settings = request.app.state.container.settings
         bots = request.app.state.bots
         got = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
-        if not settings.webhook_secret or not hmac.compare_digest(got, settings.webhook_secret) or bots is None:
+        if not settings.webhook_secret or not hmac.compare_digest(got, settings.webhook_secret):
+            log.warning("telegram webhook %s: wrong secret token (the webhook was set with another WEBHOOK_SECRET)", which)
             return JSONResponse({"ok": False}, status_code=403)
+        if bots is None:
+            # Telegram setup is still running in the background (or failed): Telegram will retry the update
+            log.warning("telegram webhook %s: update received before the bots are ready", which)
+            return JSONResponse({"ok": False}, status_code=503)
         from aiogram.types import Update
         bot, dp = (bots.user, bots.user_dp) if which == "user" else (bots.admin, bots.admin_dp)
         if bot is None:
             return JSONResponse({"ok": False}, status_code=404)
         update = Update.model_validate(await request.json(), context={"bot": bot})
-        await dp.feed_update(bot, update)
+        msg = update.message
+        log.info("telegram update %s on %s bot: %s", update.update_id, which,
+                 (msg.text or "")[:32] if msg is not None else update.event_type)
+        try:
+            await dp.feed_update(bot, update)
+        except Exception:
+            # A failing handler must not make Telegram re-send the same update forever and stall the queue.
+            log.exception("telegram update %s failed in the %s bot handler", update.update_id, which)
         return {"ok": True}
 
     # Single-service mode: the built Mini App (STATIC_DIR) is served from the same domain as the API.
