@@ -238,3 +238,16 @@ def test_deposit_bonus_once_per_deposit_number():
     assert run(svc.deposit_bonus_nth(1, 555, 2, 20)).applied
     assert run(svc.deposit_bonus_nth(1, 555, 3, 0)) is None             # bonus switched off
     assert run(svc.balance(1)) == 40
+
+
+def test_deposit_tiers_and_split():
+    from app.tokens.service import parse_tiers, split_new_deposits, tokens_for_deposit
+    tiers = parse_tiers("100:60,50:20,200:140,bad,400:320")
+    assert tiers == [(50, 20), (100, 60), (200, 140), (400, 320)]
+    assert tokens_for_deposit(49.99, tiers) == 0
+    assert tokens_for_deposit(50, tiers) == 20
+    assert tokens_for_deposit(199.99, tiers) == 60
+    assert tokens_for_deposit(10_000, tiers) == 320
+    assert split_new_deposits(1, 150.0, 150.0) == [150.0]
+    assert split_new_deposits(3, 500.0, 300.0) == [100.0, 100.0, 300.0]
+    assert split_new_deposits(2, None, 80.0) == [None, None]

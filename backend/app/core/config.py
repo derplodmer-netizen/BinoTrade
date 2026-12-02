@@ -78,6 +78,9 @@ class Settings(BaseSettings):
     signal_token_cost: int = 1
     auto_trade_token_cost: int = 5               # per started session
     deposit_bonus_tokens: int = 0                # flat bonus per new confirmed deposit; 0 = off
+    # Tokens per deposit by its amount: "min_usd:tokens,..." ascending; below the first step nothing is credited.
+    deposit_token_tiers: str = "50:20,100:60,200:140,400:320,750:720,1000:1200,2500:3500,5000:10000,10000:25000"
+    deposit_popular_tier: int = 400              # the step marked "Популярный" on the Tokens tab
     deposit_tokens_per_usd: int = 1              # plus this many tokens per whole USD deposited; 0 = off
 
     # --- Binodex (names from KAIRO VISION PRODUCTION) ---

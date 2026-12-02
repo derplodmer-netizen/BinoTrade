@@ -29,6 +29,7 @@ from sqlalchemy import select
 
 from ...core.db import session_scope
 from ...models import BrokerAccount, utcnow
+from ...tokens.service import split_new_deposits
 from .client import BinoDexClient
 from .crypto import TokenCipher
 from .errors import BinoDexApiError, BinoDexBadResponse, BinoDexError, BinoDexRelinkRequired
@@ -99,6 +100,10 @@ class LinkedAccount:
         return dict(self.__dict__)
 
 
+def _cents(v) -> int | None:
+    return int(round(float(v) * 100)) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
 def mask_email(email: str) -> str:
     name, _, domain = email.partition("@")
     if not domain:
@@ -137,7 +142,7 @@ class BrokerAccountService:
         self.partner_code = partner_code or None
         self.require_partner_client = require_partner_client
         self.partner_api = partner_api        # PartnerApiClient | None: second attribution check
-        # async (user_id, external_user_id, [deposit numbers]) -> None; set by the container (token bonus)
+        # async (user_id, external_user_id, [(deposit number, amount usd | None)]) -> None; set by the container
         self.on_new_deposits = None
         self._locks: dict[int, asyncio.Lock] = {}
 
@@ -217,6 +222,7 @@ class BrokerAccountService:
                     s.add(acc)
                 if acc.external_user_id != result.user.id:
                     acc.deposits_count = None        # another Binodex account: new deposit baseline
+                    acc.deposits_total_cents = None
                 acc.external_user_id = result.user.id
                 acc.email = email
                 profile = dict(result.user.raw)
@@ -244,6 +250,7 @@ class BrokerAccountService:
                     acc = await s.get(BrokerAccount, (user_id, BROKER))
                     if acc is not None and acc.deposits_count is None:
                         acc.deposits_count = int(summary["deposits"]["count"])
+                        acc.deposits_total_cents = _cents(summary["deposits"].get("total"))
             except BinoDexError as exc:
                 log.info("deposit baseline for %s unavailable: %s", user_id, exc.message)
         return linked
@@ -284,19 +291,26 @@ class BrokerAccountService:
                 acc.demo_total_cents = int(round(user.demo.total * 100))
                 acc.balance_checked_at = utcnow()
         # Deposits: lifetime count from the payments summary (a user who deposited and lost it still counts).
-        new_deposits: list[int] = []
+        new_deposits: list[tuple[int, float | None]] = []
         ext_id = None
         try:
             summary = await self.client.payments_summary(await self.access_token(user_id))
             count = int(summary["deposits"]["count"])
+            total_cents = _cents(summary["deposits"].get("total"))
+            last = summary.get("last_deposit") if isinstance(summary.get("last_deposit"), dict) else {}
+            last_sum = last.get("sum") if isinstance(last.get("sum"), (int, float)) else None
             async with session_scope() as s:
                 acc = await s.get(BrokerAccount, (user_id, BROKER), with_for_update=True)
                 if acc is not None:
                     # Deposits made after linking (on the Binodex site) earn the bonus; the first reading is the
                     # baseline, so deposits made before linking do not.
                     if acc.deposits_count is not None and count > acc.deposits_count:
-                        new_deposits = list(range(acc.deposits_count + 1, count + 1))
+                        delta = ((total_cents - acc.deposits_total_cents) / 100
+                                 if total_cents is not None and acc.deposits_total_cents is not None else None)
+                        amounts = split_new_deposits(count - acc.deposits_count, delta, last_sum)
+                        new_deposits = list(zip(range(acc.deposits_count + 1, count + 1), amounts))
                     acc.deposits_count = count
+                    acc.deposits_total_cents = total_cents
                     ext_id = acc.external_user_id
         except BinoDexError as exc:   # older API hosts may lack the route: keep the previous value
             log.info("payments summary for %s unavailable: %s", user_id, exc.message)

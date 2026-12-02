@@ -82,12 +82,16 @@ def build_container(settings: Settings) -> Container:
     accounts = BrokerAccountService(client, TokenCipher(settings.encryption_keys), settings.binodex_partner_code,
                                     require_partner_client=settings.require_partner,
                                     partner_api=partner)
-    async def on_new_deposits(user_id: int, external_user_id: int, numbers: list[int]) -> None:
+    async def on_new_deposits(user_id: int, external_user_id: int, deposits: list) -> None:
+        from .tokens.service import parse_tiers, tokens_for_deposit
         eff = await c.runtime.effective()
-        for n in numbers:
-            res = await c.tokens.deposit_bonus_nth(user_id, external_user_id, n, eff.deposit_bonus_tokens)
+        tiers = parse_tiers(settings.deposit_token_tiers)
+        for n, amount in deposits:
+            # tier by the deposit amount; the flat admin bonus only when Binodex gave no amounts
+            tokens = tokens_for_deposit(amount, tiers) if amount is not None else eff.deposit_bonus_tokens
+            res = await c.tokens.deposit_bonus_nth(user_id, external_user_id, n, tokens)
             if res is not None and res.applied:
-                log.info("deposit bonus: user=%s deposit #%s +%s tokens", user_id, n, eff.deposit_bonus_tokens)
+                log.info("deposit bonus: user=%s deposit #%s amount=%s +%s tokens", user_id, n, amount, tokens)
     accounts.on_new_deposits = on_new_deposits
     catalog = OtcCatalog(client, settings.default_expiry, settings.min_asset_payout,
                          settings.binodex_pairs_refresh_sec, allow_market=settings.binodex_allow_market_pairs)

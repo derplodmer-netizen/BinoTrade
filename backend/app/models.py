@@ -96,6 +96,7 @@ class BrokerAccount(Base):
     demo_total_cents: Mapped[int | None] = mapped_column(BigInteger)
     balance_checked_at: Mapped[datetime | None] = _ts()
     deposits_count: Mapped[int | None] = mapped_column(Integer)
+    deposits_total_cents: Mapped[int | None] = mapped_column(BigInteger)   # lifetime deposit sum (payments summary)
     linked_at: Mapped[datetime] = _ts(default=utcnow)
     updated_at: Mapped[datetime] = _ts(default=utcnow, onupdate=utcnow)
 
