@@ -229,3 +229,12 @@ def test_access_exemptions():
     assert decide(required=True, mock_mode=False, role="ADMIN", linked=False, is_partner_client=None).granted
     assert decide(required=True, mock_mode=True, role="USER", linked=False, is_partner_client=None).granted
     assert decide(required=False, mock_mode=False, role="USER", linked=False, is_partner_client=None).granted
+
+
+def test_deposit_bonus_once_per_deposit_number():
+    svc = TokenService(MemoryTokenStore())
+    assert run(svc.deposit_bonus_nth(1, 555, 1, 20)).applied
+    assert not run(svc.deposit_bonus_nth(1, 555, 1, 20)).applied      # same deposit seen again
+    assert run(svc.deposit_bonus_nth(1, 555, 2, 20)).applied
+    assert run(svc.deposit_bonus_nth(1, 555, 3, 0)) is None             # bonus switched off
+    assert run(svc.balance(1)) == 40
