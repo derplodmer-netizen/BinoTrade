@@ -3,6 +3,7 @@ duplicate it. Updates arrive by webhook verified with WEBHOOK_SECRET (X-Telegram
 `message.from_user` is Telegram's own data."""
 from __future__ import annotations
 
+import asyncio
 import logging
 from pathlib import Path
 
@@ -25,14 +26,14 @@ async def answer_banner(message: Message, name: str, text: str, reply_markup=Non
     path = ASSETS / f"{name}.png"
     if len(text) <= 1024 and (name in _file_ids or path.exists()):
         try:
-            sent = await message.answer_photo(_file_ids.get(name) or FSInputFile(path), caption=text,
-                                              reply_markup=reply_markup)
+            sent = await asyncio.wait_for(message.answer_photo(_file_ids.get(name) or FSInputFile(path), caption=text,
+                                                               reply_markup=reply_markup), timeout=10)
             if sent.photo:
                 _file_ids[name] = sent.photo[-1].file_id
             return
         except Exception as exc:
             _file_ids.pop(name, None)
-            log.warning("banner %s not sent: %s", name, type(exc).__name__)
+            log.warning("banner %s not sent (%s: %s), answering with text", name, type(exc).__name__, exc)
     await message.answer(text, reply_markup=reply_markup)
 
 
