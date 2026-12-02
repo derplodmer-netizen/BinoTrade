@@ -58,7 +58,7 @@
 | `REAL_TRADING_ENABLED` | `false` | Второй выключатель реальной торговли (нужен вместе с `BINODEX_REAL_TRADING=true`) |
 | `SIGNAL_MODE_ENABLED` | `true` | Signal Mode |
 | `MIN_ASSET_PAYOUT` | `80` | Минимальная выплата актива, % (ручной выбор, сканер, AUTO TRADE, сигналы) |
-| `DEFAULT_EXPIRY` / `ALLOWED_EXPIRIES` | `60` / `60,120,180,300` | Экспирации в секундах; каждая ещё проверяется по паре брокера |
+| `DEFAULT_EXPIRY` / `ALLOWED_EXPIRIES` | `60` / `15,30,60,120,180,240,300,900` | Экспирации в секундах; каждая ещё проверяется по паре брокера |
 | `MIN_STAKE` / `MAX_STAKE` | `1` / `100` | Сумма сделки, USD |
 | `MAX_SESSION_LOSS` / `MAX_DAILY_LOSS` | `100` / `200` | Лимиты убытка, USD (только подтверждённые результаты) |
 | `MAX_TRADES_PER_SESSION` / `MAX_SESSION_DURATION` | `20` / `3600` | Сделок за сессию / секунд |
