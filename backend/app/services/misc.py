@@ -18,9 +18,9 @@ log = logging.getLogger("misc")
 
 DEMO_TEMPLATES = [
     ("signal", "Сформирован сигнал {sym}"),
-    ("session_end", "Демо-сессия завершена"),
+    ("session_end", "Сессия завершена"),
     ("lesson", "Трейдер завершил урок «Что такое экспирация»"),
-    ("session_start", "Запущен AUTO TRADE на демо-счёте"),
+    ("session_start", "Запущен AUTO TRADE на счёте трейдера"),
     ("bonus", "Пользователь получил приветственный бонус"),
 ]
 OLD_LABEL = re.compile(r"Трейдер •••\d")
