@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from ..core.db import session_scope
 from ..models import Referral, ReferralReward, TokenLedger, User
 from ..tokens.service import TokenService
-from .users import add_activity, anon_name
+from .users import add_activity
 
 log = logging.getLogger("referrals")
 REWARD_EVENT = "broker_linked"
@@ -35,7 +35,7 @@ async def reward_on_broker_link(tokens: TokenService, referred_id: int, amount: 
                              ledger_id=res.entry_id))
         ref = await s.get(Referral, ref_id)
         ref.status = "rewarded"
-    await add_activity("referral", f"{anon_name(referrer_id)} получил реферальный бонус", user_id=referrer_id)
+    await add_activity("referral", "{who} получил реферальный бонус", user_id=referrer_id)
     log.info("referral %s rewarded: %s tokens to %s", ref_id, amount, referrer_id)
     return amount
 

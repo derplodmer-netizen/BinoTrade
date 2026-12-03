@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import random
+import re
 from datetime import timedelta
 from decimal import Decimal
 
@@ -10,7 +11,8 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from ..core.db import session_scope
-from ..models import ActivityEvent, DepositEvent, Notification, utcnow
+from ..core.masking import mask_name
+from ..models import ActivityEvent, DepositEvent, Notification, User, utcnow
 
 log = logging.getLogger("misc")
 
@@ -21,6 +23,7 @@ DEMO_TEMPLATES = [
     ("session_start", "Запущен AUTO TRADE на демо-счёте"),
     ("bonus", "Пользователь получил приветственный бонус"),
 ]
+OLD_LABEL = re.compile(r"Трейдер •••\d")
 DEMO_SYMBOLS = ["EUR/USD", "GBP/USD", "BTC", "USD/JPY", "AUD/CAD"]
 
 
@@ -30,7 +33,15 @@ async def activity_feed(limit: int = 20, with_demo: bool = False) -> list[dict]:
     async with session_scope() as s:
         rows = (await s.execute(select(ActivityEvent).where(ActivityEvent.created_at > utcnow() - timedelta(days=2))
                                 .order_by(ActivityEvent.id.desc()).limit(limit))).scalars().all()
-    out = [{"id": r.id, "kind": r.kind, "text": r.text, "is_demo": r.is_demo, "at": r.created_at.isoformat()}
+        # events written before names were masked as "А*****" carry "Трейдер •••7": rewrite them on the way out
+        ids = {r.user_id for r in rows if r.user_id is not None and OLD_LABEL.search(r.text)}
+        users = {u.id: u for u in (await s.execute(select(User).where(User.id.in_(ids)))).scalars()} if ids else {}
+
+    def text_of(r) -> str:
+        u = users.get(r.user_id)
+        return OLD_LABEL.sub(mask_name(u.first_name or u.username), r.text) if u else r.text
+
+    out = [{"id": r.id, "kind": r.kind, "text": text_of(r), "is_demo": r.is_demo, "at": r.created_at.isoformat()}
            for r in rows]
     if with_demo and len(out) < 6:
         rnd = random.Random(int(utcnow().timestamp()) // 60)

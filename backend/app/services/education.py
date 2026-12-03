@@ -7,9 +7,16 @@ import re
 from sqlalchemy import func, select
 
 from ..core.db import session_scope
-from ..models import Course, CourseAccess, EducationCategory, Lesson, UserLessonProgress, utcnow
+from ..models import (
+    Course,
+    CourseAccess,
+    EducationCategory,
+    Lesson,
+    UserLessonProgress,
+    utcnow,
+)
 from ..tokens.service import InsufficientTokens
-from .users import add_activity, anon_name
+from .users import add_activity
 
 YT_RE = re.compile(r"(?:youtu\.be/|youtube(?:-nocookie)?\.com/(?:watch\?v=|embed/|shorts/|live/))([A-Za-z0-9_-]{11})")
 YT_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
@@ -117,7 +124,7 @@ async def complete(user_id: int, lesson_id: int) -> dict:
             p.completed_at = utcnow()
         title = (await s.get(Lesson, lesson_id)).title
     if first:
-        await add_activity("lesson", f"{anon_name(user_id)} завершил урок «{title[:60]}»", user_id=user_id)
+        await add_activity("lesson", f"{{who}} завершил урок «{title[:60]}»", user_id=user_id)
     return {"completed": True}
 
 

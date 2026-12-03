@@ -3,8 +3,8 @@ REAL-account terms, deposit confirmation. Tokens never leave the server."""
 from __future__ import annotations
 
 import hashlib
-import logging
 import html
+import logging
 import secrets
 from datetime import timedelta
 from decimal import Decimal
@@ -22,8 +22,17 @@ from ...core.db import session_scope
 from ...models import BrokerSession, utcnow
 from ...services.misc import confirm_deposit
 from ...services.referrals import reward_on_broker_link
-from ...services.users import add_activity, anon_name
-from ..deps import ApiError, Principal, client_ip, container, current_user, ip_rate_limit, member, rate_limited
+from ...services.users import add_activity
+from ..deps import (
+    ApiError,
+    Principal,
+    client_ip,
+    container,
+    current_user,
+    ip_rate_limit,
+    member,
+    rate_limited,
+)
 
 log = logging.getLogger("api.broker")
 router = APIRouter(prefix="/broker", tags=["broker"])
@@ -76,7 +85,7 @@ class Link(BaseModel):
 async def _after_link(c, user_id: int) -> None:
     eff = await c.runtime.effective()
     await reward_on_broker_link(c.tokens, user_id, eff.referral_tokens, eff.referral_enabled)
-    await add_activity("broker", f"{anon_name(user_id)} подключил Binodex", user_id=user_id)
+    await add_activity("broker", "{who} подключил Binodex", user_id=user_id)
 
 
 @router.post("/binodex/link")
