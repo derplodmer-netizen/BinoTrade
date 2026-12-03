@@ -25,12 +25,12 @@ export function CandleChart({ candles, height = 180, markPrice }: { candles: Can
   return (
     <svg viewBox={`0 0 ${W} ${height}`} className="w-full" style={{ height }} preserveAspectRatio="none" role="img" aria-label="График котировок">
       {[0.25, 0.5, 0.75].map((f) => (
-        <line key={f} x1={0} x2={W} y1={height * f} y2={height * f} stroke="#262A31" strokeWidth={1} strokeDasharray="3 5" />
+        <line key={f} x1={0} x2={W} y1={height * f} y2={height * f} stroke="#2A2826" strokeWidth={1} strokeDasharray="3 5" />
       ))}
       {data.map((c, i) => {
         const [, o, h, l, cl] = c
         const up = cl >= o
-        const color = up ? '#3FB68B' : '#E5605C'
+        const color = up ? '#7FB896' : '#D7766C'
         const x = i * step + step / 2
         const yo = y(o)
         const yc = y(cl)
@@ -41,7 +41,7 @@ export function CandleChart({ candles, height = 180, markPrice }: { candles: Can
           </g>
         )
       })}
-      <line x1={0} x2={W} y1={lastY} y2={lastY} stroke="#E0823D" strokeWidth={1} strokeDasharray="4 3" />
+      <line x1={0} x2={W} y1={lastY} y2={lastY} stroke="#C9A86A" strokeWidth={1} strokeDasharray="4 3" />
     </svg>
   )
 }

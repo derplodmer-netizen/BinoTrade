@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Radar } from 'lucide-react'
 import { useState } from 'react'
 import { api } from '../lib/api'
-import { Badge, Empty, ErrorState, Segmented, Skeleton } from './ui'
+import { Badge, Empty, ErrorState, Skeleton } from './ui'
 
 export type Asset = {
   asset_id: number
@@ -43,15 +43,24 @@ export function AssetPicker({ expiry, selected, onSelect, allowScanner = true }:
   const items = (q.data?.items ?? []).filter((a) =>
     group === 'all' ? true : group === 'otc' ? a.is_otc : group === 'official' ? !a.is_otc : a.type === 'cryptocurrency')
   return (
-    <div className="space-y-2">
-      <Segmented value={group} onChange={setGroup} options={[
-        { value: 'all', label: 'Все' }, { value: 'otc', label: 'OTC' }, { value: 'official', label: 'Official' },
-        { value: 'crypto', label: 'Crypto' }]} />
-      <div className="max-h-72 space-y-1 overflow-y-auto rounded-xl2 border border-line bg-card p-1">
+    <div className="space-y-2.5">
+      <div className="flex gap-1.5">
+        {([['all', 'Все'], ['otc', 'OTC'], ['official', 'Биржевые'], ['crypto', 'Крипто']] as const).map(([v, l]) => (
+          <button key={v} onClick={() => setGroup(v)}
+            className={`h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors ${group === v ? 'bg-ink text-bg' : 'bg-card text-muted shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] hover:text-ink'}`}>
+            {l}
+          </button>
+        ))}
+      </div>
+      <div className="max-h-72 divide-y divide-white/[0.05] overflow-y-auto rounded-2xl border border-white/[0.06] bg-card">
         {allowScanner && (
-          <button onClick={() => onSelect(null)} className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left ${selected === null ? 'bg-accent-soft' : ''}`}>
-            <span className="flex items-center gap-2 text-[14px] font-semibold"><Radar className="h-4 w-4 text-accent" /> Автоматический сканер</span>
-            <span className="text-[12px] text-muted">лучшая выплата + сигнал</span>
+          <button onClick={() => onSelect(null)} className={`relative flex w-full items-center gap-3 px-4 py-3 text-left transition-colors ${selected === null ? 'bg-accent-soft' : 'hover:bg-white/[0.02]'}`}>
+            {selected === null && <span className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-accent" />}
+            <Radar className="h-[18px] w-[18px] text-accent" />
+            <span className="flex-1">
+              <span className="block text-[14.5px] font-semibold">Автовыбор пары</span>
+              <span className="block text-[12px] text-muted">сканер найдёт лучшую выплату с сигналом</span>
+            </span>
           </button>
         )}
         {items.length === 0 && <Empty title="Нет активов" text={`Нет инструментов с выплатой от ${q.data?.min_payout}%`} />}
@@ -60,14 +69,15 @@ export function AssetPicker({ expiry, selected, onSelect, allowScanner = true }:
             key={a.asset_id}
             disabled={!a.payout}
             onClick={() => onSelect(a.asset_id, a)}
-            className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left ${selected === a.asset_id ? 'bg-accent-soft' : ''}`}
+            className={`relative flex w-full items-center justify-between px-4 py-3 text-left transition-colors disabled:opacity-40 ${selected === a.asset_id ? 'bg-accent-soft' : 'hover:bg-white/[0.02]'}`}
           >
+            {selected === a.asset_id && <span className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-accent" />}
             <span className="flex items-center gap-2">
-              <span className="text-[14px] font-semibold">{a.symbol}</span>
-              <Badge className={a.is_otc ? 'bg-card2 text-muted' : 'bg-profit/10 text-profit'}>{a.is_otc ? 'OTC' : 'OFFICIAL'}</Badge>
+              <span className="text-[14.5px] font-semibold">{a.symbol.replace(/ OTC$/, '')}</span>
+              {a.is_otc && <Badge className="bg-white/[0.06] text-muted">OTC</Badge>}
             </span>
             <span className="text-right">
-              <span className="font-mono text-[14px] font-semibold text-profit">{a.payout !== null ? `${a.payout}%` : '—'}</span>
+              <span className="text-[14.5px] font-semibold tabular-nums text-profit">{a.payout !== null ? `${a.payout}%` : '—'}</span>
               {!a.tradable && a.reason && <span className="block text-[10.5px] text-muted">{REASONS[a.reason] ?? a.reason}</span>}
             </span>
           </button>

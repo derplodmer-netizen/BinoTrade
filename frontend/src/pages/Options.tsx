@@ -5,9 +5,8 @@ import { type Asset, AssetPicker } from '../components/AssetPicker'
 import { AutoTradeGuide, AutoTradePanel } from '../components/AutoTradePanel'
 import { BrokerLink } from '../components/BrokerLink'
 import { CandleChart, type CandleRow } from '../components/Chart'
-import { BrandMark } from '../components/Brand'
 import { SignalPanel, SignalStats } from '../components/SignalPanel'
-import { Badge, Card, Disabled, ErrorState, Loading, SectionTitle, Segmented } from '../components/ui'
+import { Badge, Card, Disabled, ErrorState, Loading, SectionTitle, Tabs } from '../components/ui'
 import { api } from '../lib/api'
 import { price } from '../lib/format'
 import { useConfig, useMe } from '../lib/hooks'
@@ -44,15 +43,15 @@ function ExpiryGrid({ value, onChange, options, isDisabled }: {
   value: number; onChange: (v: number) => void; options: number[]; isDisabled: (v: number) => boolean
 }) {
   return (
-    <div className="grid grid-cols-2 gap-2.5">
+    <div className="grid grid-cols-2 gap-2">
       {options.map((e) => {
         const active = e === value
         const off = isDisabled(e)
         return (
           <button key={e} disabled={off} onClick={() => onChange(e)} aria-pressed={active}
-            className={`h-12 rounded-[14px] text-[16px] font-bold transition disabled:opacity-30 ${active
-              ? 'bg-accent-soft text-accent shadow-[inset_0_0_0_1.5px_rgba(91,146,255,0.9)]'
-              : 'border border-white/[0.08] bg-card/80 text-ink/80 hover:text-ink'}`}>
+            className={`h-11 rounded-xl text-[15px] font-semibold tabular-nums transition-colors disabled:opacity-25 ${active
+              ? 'bg-accent-soft text-accent shadow-[inset_0_0_0_1px_rgba(201,168,106,0.7)]'
+              : 'bg-card text-ink/75 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] hover:text-ink'}`}>
             {expiryCode(e)}
           </button>
         )
@@ -87,24 +86,17 @@ export default function OptionsPage() {
 
   return (
     <div className="space-y-3">
-      <Card tone="hero" className="space-y-4 p-5">
-        <div className="flex items-center gap-3">
-          <BrandMark size={40} />
-          <div>
-            <h1 className="text-[22px] font-extrabold leading-tight tracking-tight">Сигналы на опционы</h1>
-            <p className="text-[13px] text-muted">Направление, время входа и закрытия. Сделку открываешь сам.</p>
-          </div>
-        </div>
-        <SignalStats />
-      </Card>
+      <SignalStats />
       {needLink && <BrokerLink compact />}
 
-      <Segmented value={mode} onChange={setMode} options={[
-        { value: 'signal', label: 'Сигналы' }, { value: 'auto', label: 'Автоторговля' }]} />
+      <div className="pt-3">
+        <Tabs value={mode} onChange={setMode} options={[
+          { value: 'signal', label: 'Сигналы' }, { value: 'auto', label: 'Автоторговля' }]} />
+      </div>
       {mode === 'auto' && <AccountBar me={m} />}
       {mode === 'auto' && <AutoTradeGuide />}
 
-      <SectionTitle right={<span className="text-[11px] text-muted">выплата от {c.min_payout}%</span>}>Пара</SectionTitle>
+      <SectionTitle right={<span className="text-[12px] text-muted">выплата от {c.min_payout}%</span>}>Пара</SectionTitle>
       <AssetPicker expiry={exp} selected={assetId} onSelect={(id, a) => { setAssetId(id); setAsset(a ?? null) }} />
       {asset && assetId !== null && <AssetChart asset={asset} />}
 

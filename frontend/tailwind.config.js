@@ -4,15 +4,15 @@ export default {
   theme: {
     extend: {
       colors: {
-        bg: '#04060C',
-        card: '#0A0F1E',
-        card2: '#111833',
-        line: '#1C2547',
-        ink: '#F2F5FF',
-        accent: { DEFAULT: '#3D7BFF', soft: 'rgba(61,123,255,0.14)', deep: '#2557D6' },
-        profit: '#3DDC97',
-        loss: '#FF5C6C',
-        muted: '#8A93B2',
+        bg: '#0B0B0C',
+        card: '#131313',
+        card2: '#1A1A1A',
+        line: '#2A2826',
+        ink: '#EDE9E2',
+        accent: { DEFAULT: '#C9A86A', soft: 'rgba(201,168,106,0.12)', deep: '#A88A52' },
+        profit: '#7FB896',
+        loss: '#D7766C',
+        muted: '#8D877E',
       },
       fontFamily: {
         sans: ['"Manrope Variable"', 'Manrope', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
@@ -20,8 +20,8 @@ export default {
       },
       borderRadius: { xl2: '18px' },
       boxShadow: {
-        lift: '0 1px 0 0 rgba(255,255,255,0.05) inset, 0 16px 40px -18px rgba(0,0,0,0.9), 0 0 40px -20px rgba(61,123,255,0.35)',
-        glow: '0 0 0 1px rgba(91,146,255,0.45), 0 8px 28px -6px rgba(61,123,255,0.65)',
+        lift: '0 1px 0 0 rgba(255,255,255,0.04) inset',
+        glow: '0 6px 20px -10px rgba(201,168,106,0.45)',
       },
     },
   },
