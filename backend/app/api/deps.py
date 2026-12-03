@@ -52,7 +52,12 @@ def domain_errors(app) -> None:
         app.add_exception_handler(cls, handler)
     app.add_exception_handler(ApiError, api_error_handler)
 
-    from ..brokers.binodex.errors import BinoDexError, BinoDexNotConfigured, BinoDexRelinkRequired, BinoDexUnavailable
+    from ..brokers.binodex.errors import (
+        BinoDexError,
+        BinoDexNotConfigured,
+        BinoDexRelinkRequired,
+        BinoDexUnavailable,
+    )
 
     async def binodex(_req: Request, exc: BinoDexError):
         if isinstance(exc, BinoDexRelinkRequired):

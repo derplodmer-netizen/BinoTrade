@@ -15,7 +15,16 @@ from ...services import sessions as session_svc
 from ...services import stats as stats_svc
 from ...services.misc import activity_feed
 from ...services.users import get_or_create
-from ..deps import ApiError, Principal, access_of, container, current_user, ip_rate_limit, member, rate_limited
+from ..deps import (
+    ApiError,
+    Principal,
+    access_of,
+    container,
+    current_user,
+    ip_rate_limit,
+    member,
+    rate_limited,
+)
 
 router = APIRouter()
 

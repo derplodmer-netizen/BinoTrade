@@ -16,7 +16,7 @@ from ..tokens.service import InsufficientTokens
 from ..trading.ports import ACTIVE
 from ..trading.risk import RiskLimits, validate_session_config
 from ..trading.session_manager import reason_text
-from .users import add_activity, anon_name
+from .users import add_activity
 
 log = logging.getLogger("sessions")
 
@@ -146,7 +146,7 @@ async def start(c, user_id: int, f: SessionForm, idempotency_key: str, real_conf
         ts.assets, ts.scanner = f.assets, f.scanner
         await s.flush()
         view = session_view(sess)
-    await add_activity("session_start", f"{anon_name(user_id)} запустил AUTO TRADE", user_id=user_id,
+    await add_activity("session_start", "{who} запустил автоторговлю", user_id=user_id,
                        is_demo=f.account != "real")
     log.info("session %s started by %s on %s", view["id"], user_id, f.account)
     return view

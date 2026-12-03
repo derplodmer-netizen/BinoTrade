@@ -19,7 +19,14 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Awaitable, Callable
 
-from ..brokers.base import BrokerAdapter, BrokerError, BrokerFatal, BrokerUncertain, Opened, OrderRequest
+from ..brokers.base import (
+    BrokerAdapter,
+    BrokerError,
+    BrokerFatal,
+    BrokerUncertain,
+    Opened,
+    OrderRequest,
+)
 from ..core.runtime_rules import Effective
 from .ports import OrderRow, SessionState, TradeRow, TradingStore
 from .risk import RiskContext, RiskDecision, RiskLimits, check_order

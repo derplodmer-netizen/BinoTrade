@@ -30,7 +30,7 @@ from ..models import MarketQuote, Signal, SignalHistory, TradeOrder, utcnow
 from ..tokens.service import InsufficientTokens
 from ..trading.scanner import AssetScanner, filter_assets
 from ..trading.signal_engine import grade
-from .users import add_activity, anon_name
+from .users import add_activity
 
 log = logging.getLogger("signals")
 REQUEST_COOLDOWN_SEC = 5
@@ -177,7 +177,7 @@ async def decide(c, user_id: int, signal_id: str, action: str, *, stake: Decimal
             order_id = o.id
         view = signal_view(sig, now)
     manual = await trade_link(c, view, stake, account)
-    await add_activity("signal_accept", f"{anon_name(user_id)} принял сигнал {view['symbol']}", user_id=user_id,
+    await add_activity("signal_accept", f"{{who}} принял сигнал {view['symbol']}", user_id=user_id,
                        is_demo=c.settings.mock_mode)
     return {"signal": view, "order_id": order_id, "manual_link": manual}
 

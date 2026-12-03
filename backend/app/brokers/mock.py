@@ -14,7 +14,15 @@ import time
 import uuid
 from decimal import Decimal
 
-from .base import AssetInfo, BrokerError, BrokerUncertain, Candle, Opened, OrderRequest, Settled
+from .base import (
+    AssetInfo,
+    BrokerError,
+    BrokerUncertain,
+    Candle,
+    Opened,
+    OrderRequest,
+    Settled,
+)
 
 MOCK_ASSETS = [
     # asset_id, symbol, type, is_otc, payout, base price

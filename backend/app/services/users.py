@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 
 from ..admin.permissions import resolve_role
 from ..core.db import session_scope
+from ..core.masking import mask_name
 from ..core.telegram_auth import TgUser
 from ..models import ActivityEvent, Referral, User, UserRole, UserSettings, utcnow
 
@@ -29,13 +30,12 @@ def ref_code_from_start(start_param: str | None) -> str | None:
     return None
 
 
-def anon_name(user_id: int) -> str:
-    """Ticker label that cannot be traced back: 'Trader •••7' style, only the last digit is shown."""
-    return f"Трейдер •••{str(user_id)[-1]}"
-
-
 async def add_activity(kind: str, text: str, *, user_id: int | None = None, is_demo: bool = False) -> None:
+    """`{who}` in the text becomes the masked name of user_id (Telegram first name, else username)."""
     async with session_scope() as s:
+        if "{who}" in text:
+            u = await s.get(User, user_id) if user_id is not None else None
+            text = text.replace("{who}", mask_name((u.first_name or u.username) if u else None))
         s.add(ActivityEvent(kind=kind, text=text[:200], user_id=user_id, is_demo=is_demo))
 
 
@@ -70,7 +70,7 @@ async def get_or_create(tg: TgUser, tokens, welcome_tokens: int) -> tuple[User, 
                 u.language = tg.language
     if created:
         await tokens.welcome(tg.id, welcome_tokens)
-        await add_activity("signup", f"{anon_name(tg.id)} присоединился к BinoTrade", user_id=tg.id)
+        await add_activity("signup", "{who} присоединился к BinoTrade", user_id=tg.id)
         log.info("user %s registered (referrer=%s)", tg.id, u.referrer_id)
     return u, created
 

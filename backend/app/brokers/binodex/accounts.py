@@ -32,7 +32,12 @@ from ...models import BrokerAccount, utcnow
 from ...tokens.service import split_new_deposits
 from .client import BinoDexClient
 from .crypto import TokenCipher
-from .errors import BinoDexApiError, BinoDexBadResponse, BinoDexError, BinoDexRelinkRequired
+from .errors import (
+    BinoDexApiError,
+    BinoDexBadResponse,
+    BinoDexError,
+    BinoDexRelinkRequired,
+)
 from .types import LoginResult, Restrictions, TokenPair
 
 log = logging.getLogger("binodex.accounts")
