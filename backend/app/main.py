@@ -46,7 +46,8 @@ async def lifespan(app: FastAPI):
     app.state.limiter = RateLimiter(redis)
     bots = None
     if s.bot_token:
-        from .bot.setup import Bots, setup_in_background
+        from .bot.setup import Bots
+        from .bot.setup import setup_in_background
         bots = Bots(c)
         app.state.bot_username = None
         app.state.tg_setup = asyncio.create_task(setup_in_background(c, bots, app.state))

@@ -9,15 +9,7 @@ from sqlalchemy.exc import IntegrityError
 
 from ..brokers.base import Opened, Settled
 from ..core.db import session_scope
-from ..models import (
-    Signal,
-    SignalHistory,
-    Trade,
-    TradeOrder,
-    TradeSession,
-    User,
-    utcnow,
-)
+from ..models import Signal, SignalHistory, Trade, TradeOrder, TradeSession, User, utcnow
 from ..trading.ports import ACTIVE, OPEN_ORDER, OrderRow, SessionState, TradeRow
 
 ORDER_FIELDS = {"status", "broker_ref", "error"}

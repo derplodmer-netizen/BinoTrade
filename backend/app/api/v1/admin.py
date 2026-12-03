@@ -11,21 +11,8 @@ from sqlalchemy import func, or_, select
 from ...admin.permissions import PERMISSIONS, can, grantable, setting_permission
 from ...core.db import ping, session_scope
 from ...core.runtime_rules import EDITABLE, SettingError
-from ...models import (
-    AdminAuditLog,
-    BrokerAccount,
-    Course,
-    EducationCategory,
-    Lesson,
-    Referral,
-    SystemSetting,
-    TokenLedger,
-    Trade,
-    TradeSession,
-    User,
-    UserRole,
-    utcnow,
-)
+from ...models import (AdminAuditLog, BrokerAccount, Course, EducationCategory, Lesson, Referral, SystemSetting,
+                       TokenLedger, Trade, TradeSession, User, UserRole, utcnow)
 from ...services import stats as stats_svc
 from ...services.education import youtube_id
 from ...services.runtime import write_audit

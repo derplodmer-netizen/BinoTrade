@@ -8,12 +8,7 @@ import secrets
 
 from aiogram import Router
 from aiogram.filters import Command, CommandObject
-from aiogram.types import (
-    InlineKeyboardButton,
-    InlineKeyboardMarkup,
-    Message,
-    WebAppInfo,
-)
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message, WebAppInfo
 from sqlalchemy import func, or_, select
 
 from ..admin.permissions import can

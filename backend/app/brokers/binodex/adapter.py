@@ -10,17 +10,8 @@ import logging
 import time
 from decimal import Decimal
 
-from ..base import (
-    AssetInfo,
-    BrokerError,
-    BrokerFatal,
-    BrokerUncertain,
-    Candle,
-    Opened,
-    OpenedTrade,
-    OrderRequest,
-    Settled,
-)
+from ..base import (AssetInfo, BrokerError, BrokerFatal, BrokerUncertain, Candle, Opened, OpenedTrade,
+                    OrderRequest, Settled)
 from .broker import BinoDexBroker
 from .client import BinoDexClient
 from .errors import BinoDexError, BinoDexRelinkRequired

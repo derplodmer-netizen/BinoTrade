@@ -36,22 +36,9 @@ from sqlalchemy import select
 
 from ...core.db import session_scope
 from ...models import BinoDexOrder
-from ..base import (
-    Broker,
-    BrokerError,
-    BrokerFatal,
-    BrokerUncertain,
-    OpenedTrade,
-    SettledTrade,
-)
-from .errors import (
-    BinoDexApiError,
-    BinoDexBadResponse,
-    BinoDexError,
-    BinoDexRelinkRequired,
-    BinoDexUnavailable,
-    RealTradingBlocked,
-)
+from ..base import Broker, BrokerError, BrokerFatal, BrokerUncertain, OpenedTrade, SettledTrade
+from .errors import (BinoDexApiError, BinoDexBadResponse, BinoDexError, BinoDexRelinkRequired, BinoDexUnavailable,
+                     RealTradingBlocked)
 from .market import BinoDexFeed, OtcCatalog, hub_key
 from .types import BrokerTrade
 

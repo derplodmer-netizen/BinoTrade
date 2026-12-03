@@ -18,6 +18,7 @@ Checked before a session is prepared and again before every single trade (see Bi
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+
 from decimal import Decimal
 
 from sqlalchemy import func, select

@@ -33,23 +33,8 @@ from typing import Any
 
 import httpx
 
-from .errors import (
-    BinoDexApiError,
-    BinoDexBadResponse,
-    BinoDexNotConfigured,
-    BinoDexUnavailable,
-    RealTradingBlocked,
-)
-from .types import (
-    BinaryPair,
-    BrokerTrade,
-    BrokerUser,
-    Candle,
-    LoginResult,
-    TokenPair,
-    parse_candles,
-    parse_trades,
-)
+from .errors import BinoDexApiError, BinoDexBadResponse, BinoDexNotConfigured, BinoDexUnavailable, RealTradingBlocked
+from .types import BinaryPair, BrokerTrade, BrokerUser, Candle, LoginResult, TokenPair, parse_candles, parse_trades
 
 log = logging.getLogger("binodex")
 
