@@ -22,8 +22,8 @@ DEMO_TEMPLATES = [
     ("signal", "{who} получил сигнал {sym}"),
     ("broker_linked", "{who} подключил Binodex"),
     ("signup", "{who} присоединился к BinoTrade"),
-    ("session_start", "{who} запустил автоторговлю на демо-счёте"),
-    ("session_end", "{who} завершил демо-сессию"),
+    ("session_start", "{who} запустил автоторговлю"),
+    ("session_end", "{who} завершил сессию автоторговли"),
 ]
 DEMO_FILL_TO = 8
 DEMO_LETTERS = "АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЭЮЯ"
