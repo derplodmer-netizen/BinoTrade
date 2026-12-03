@@ -169,4 +169,4 @@ async def statistics_trades(p: Principal = Depends(member), account: Literal["de
 # ------------------------------------------------------------------ activity ticker
 @router.get("/activity", tags=["activity"])
 async def activity(p: Principal = Depends(member), c=Depends(container)):
-    return {"items": await activity_feed(20, with_demo=c.settings.mock_mode)}
+    return {"items": await activity_feed(20, with_demo=c.settings.mock_mode or c.settings.ticker_examples)}
