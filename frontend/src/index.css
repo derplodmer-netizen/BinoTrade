@@ -3,18 +3,18 @@
 @tailwind utilities;
 
 :root { color-scheme: dark; }
-html, body { background: #07090F; color: #EEF1F7; -webkit-font-smoothing: antialiased; }
+html, body { background: #0B0B0C; color: #EDE9E2; -webkit-font-smoothing: antialiased; }
 body {
   overscroll-behavior: none; -webkit-tap-highlight-color: transparent;
   font-feature-settings: 'tnum' 1, 'ss01' 1;   /* tabular figures: prices and amounts line up */
   /* one quiet light source at the top, nothing else */
-  background-image: radial-gradient(70% 28% at 50% 0%, rgba(76,125,255,0.10), transparent 75%);
+  background-image: radial-gradient(70% 26% at 50% 0%, rgba(201,168,106,0.07), transparent 75%);
   background-repeat: no-repeat; background-attachment: fixed;
 }
 * { scrollbar-width: none; }
 *::-webkit-scrollbar { display: none; }
 input[type='number']::-webkit-inner-spin-button { -webkit-appearance: none; }
-:focus-visible { outline: 2px solid #4C7DFF; outline-offset: 2px; border-radius: 10px; }
+:focus-visible { outline: 2px solid #C9A86A; outline-offset: 2px; border-radius: 10px; }
 
 /* hairline gradient border for key surfaces */
 .edge { position: relative; isolation: isolate; }

@@ -57,9 +57,9 @@ function Ticket({ sig, now }: { sig: Signal; now: number }) {
   const closeAt = new Date(sig.close_at).getTime()
   const phase = sig.result ? 'done' : now < enterBy ? 'entry' : now < closeAt ? 'running' : 'grading'
   const ring = phase === 'entry'
-    ? <Ring left={Math.ceil((enterBy - now) / 1000)} total={Math.round((enterBy - t0) / 1000)} color="#5B92FF" label="успей войти" />
+    ? <Ring left={Math.ceil((enterBy - now) / 1000)} total={Math.round((enterBy - t0) / 1000)} color="#C9A86A" label="успей войти" />
     : phase === 'running'
-      ? <Ring left={Math.ceil((closeAt - now) / 1000)} total={sig.expiry_sec} color={up ? '#3DDC97' : '#FF5C6C'} label="до закрытия" />
+      ? <Ring left={Math.ceil((closeAt - now) / 1000)} total={sig.expiry_sec} color={up ? '#7FB896' : '#D7766C'} label="до закрытия" />
       : null
   const res = sig.result
   return (

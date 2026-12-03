@@ -23,18 +23,18 @@ function TierRow({ t }: { t: Tier }) {
   const range = t.max === null ? `$${n(t.min)}+` : `$${n(t.min)} – $${n(t.max)}`
   return (
     <div className={`flex items-center justify-between rounded-2xl px-4 py-3.5 ${t.popular
-      ? 'bg-gradient-to-b from-[#2A3550] to-[#1A2236] shadow-[0_0_0_1.5px_rgba(170,195,255,0.65),0_10px_30px_-8px_rgba(120,160,255,0.35)]'
+      ? 'bg-gradient-to-b from-[#272219] to-[#191714] shadow-[0_0_0_1px_rgba(201,168,106,0.65),0_10px_30px_-12px_rgba(201,168,106,0.3)]'
       : 'border border-white/[0.06] bg-card'}`}>
       <div>
         {t.popular && (
-          <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-gradient-to-b from-white to-[#C9D3E6] px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wide text-[#141A26]">
-            <Zap className="h-3 w-3 fill-[#C9963B] text-[#C9963B]" /> Популярный
+          <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#16120B]">
+            <Zap className="h-3 w-3 fill-[#16120B] text-[#16120B]" /> Популярный
           </span>
         )}
         <div className="text-[15.5px] font-semibold tabular-nums">{range} <span className="font-normal text-muted">депозит</span></div>
       </div>
       <div className="flex items-center gap-1.5 text-[16.5px] font-bold tabular-nums">
-        <Zap className="h-4 w-4 fill-[#F2C14E] text-[#F2C14E]" /> {n(t.tokens)}
+        <Zap className="h-4 w-4 fill-accent text-accent" /> {n(t.tokens)}
       </div>
     </div>
   )
@@ -88,7 +88,7 @@ export function TokensPage() {
       <section className="pt-1">
         <div className="text-[13px] font-medium text-muted">Мои токены</div>
         <div className="mt-1 flex items-center gap-2 text-[44px] font-bold leading-none tracking-[-0.03em]">
-          <Zap className="h-8 w-8 fill-[#F2C14E] text-[#F2C14E]" /> {d.balance.toLocaleString('ru-RU')}
+          <Zap className="h-8 w-8 fill-accent text-accent" /> {d.balance.toLocaleString('ru-RU')}
         </div>
         <div className="mt-3 flex gap-4 text-[13px] text-muted">
           <span>Сигнал — <b className="font-semibold text-ink">{d.prices.signal}</b></span>

@@ -26,11 +26,11 @@ type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 export function Button({ variant = 'primary', loading, full, className = '', children, disabled, ...rest }: BtnProps) {
   const styles: Record<string, string> = {
-    primary: 'bg-accent text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] hover:bg-[#5A88FF] active:bg-accent-deep',
-    secondary: 'bg-card2 text-ink shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)] hover:bg-[#1B2130]',
+    primary: 'bg-accent text-[#16120B] shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] hover:bg-[#D3B57C] active:bg-accent-deep',
+    secondary: 'bg-card2 text-ink shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)] hover:bg-[#222120]',
     ghost: 'text-muted hover:text-ink',
     danger: 'bg-loss/10 text-loss shadow-[inset_0_0_0_1px_rgba(255,93,110,0.28)]',
-    up: 'bg-profit text-[#03170D]',
+    up: 'bg-profit text-[#0D1711]',
     down: 'bg-loss text-white',
   }
   return (
@@ -69,7 +69,7 @@ export function Segmented<T extends string | number>({ value, options, onChange 
           disabled={o.disabled}
           onClick={() => onChange(o.value)}
           className={`flex-1 rounded-[9px] py-[7px] text-[13px] font-semibold transition-colors disabled:opacity-30 ${
-            o.value === value ? 'bg-[#232A3B] text-ink shadow-[0_1px_2px_rgba(0,0,0,0.4)]' : 'text-muted hover:text-ink'
+            o.value === value ? 'bg-[#262524] text-ink shadow-[0_1px_2px_rgba(0,0,0,0.4)]' : 'text-muted hover:text-ink'
           }`}
         >
           {o.label}
@@ -119,7 +119,7 @@ export function Toggle({ checked, onChange, label, disabled }: { checked: boolea
     <button role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)}
       className="flex w-full items-center justify-between gap-3 py-2.5 text-left disabled:opacity-40">
       <span className="text-[14px] font-medium">{label}</span>
-      <span className={`relative h-[26px] w-[44px] shrink-0 rounded-full transition-colors ${checked ? 'bg-accent' : 'bg-[#2A3142]'}`}>
+      <span className={`relative h-[26px] w-[44px] shrink-0 rounded-full transition-colors ${checked ? 'bg-accent' : 'bg-[#2E2C29]'}`}>
         <span className={`absolute top-[3px] h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? 'left-[21px]' : 'left-[3px]'}`} />
       </span>
     </button>

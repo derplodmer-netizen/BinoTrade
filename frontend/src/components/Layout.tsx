@@ -75,7 +75,7 @@ export function Header() {
       <div className="flex items-center gap-1.5">
         <AccountBadge account={account} />
         <button onClick={() => nav('/tokens')} className="ml-1 flex h-8 items-center gap-1 rounded-full bg-card2 pl-2 pr-2.5 text-[13px] font-semibold shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]">
-          <Zap className="h-3.5 w-3.5 fill-[#F2C14E] text-[#F2C14E]" /> {me?.tokens ?? '—'}
+          <Zap className="h-3.5 w-3.5 fill-accent text-accent" /> {me?.tokens ?? '—'}
         </button>
         <button onClick={() => nav('/stats')} className={icon} aria-label="Статистика"><BarChart3 className="h-4 w-4" /></button>
         <button onClick={() => nav('/profile')} className={icon} aria-label="Профиль"><UserRound className="h-4 w-4" /></button>
@@ -129,7 +129,7 @@ export function Layout() {
       )}
       <PromptModal />
       {toast && (
-        <div role="status" className={`fixed left-1/2 top-14 z-50 flex w-[92%] max-w-[480px] -translate-x-1/2 items-center gap-2.5 rounded-xl border border-white/[0.08] bg-[#1B2130] px-4 py-3 text-[14px] font-medium text-ink shadow-[0_12px_32px_-8px_rgba(0,0,0,0.7)]`}>
+        <div role="status" className={`fixed left-1/2 top-14 z-50 flex w-[92%] max-w-[480px] -translate-x-1/2 items-center gap-2.5 rounded-xl border border-white/[0.08] bg-[#1C1B1A] px-4 py-3 text-[14px] font-medium text-ink shadow-[0_12px_32px_-8px_rgba(0,0,0,0.7)]`}>
           <span className={`h-2 w-2 shrink-0 rounded-full ${toast.kind === 'error' ? 'bg-loss' : toast.kind === 'ok' ? 'bg-profit' : 'bg-accent'}`} />
           {toast.text}
         </div>

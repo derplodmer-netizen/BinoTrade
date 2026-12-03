@@ -50,7 +50,7 @@ function ExpiryGrid({ value, onChange, options, isDisabled }: {
         return (
           <button key={e} disabled={off} onClick={() => onChange(e)} aria-pressed={active}
             className={`h-11 rounded-xl text-[15px] font-semibold tabular-nums transition-colors disabled:opacity-25 ${active
-              ? 'bg-accent-soft text-[#8FB0FF] shadow-[inset_0_0_0_1px_rgba(76,125,255,0.8)]'
+              ? 'bg-accent-soft text-accent shadow-[inset_0_0_0_1px_rgba(201,168,106,0.7)]'
               : 'bg-card text-ink/75 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] hover:text-ink'}`}>
             {expiryCode(e)}
           </button>
