@@ -50,7 +50,7 @@ function Ticker() {
       <div className="ticker flex w-max gap-8 whitespace-nowrap px-4 text-[12px] font-medium text-muted">
         {line.map((e, i) => (
           <span key={`${e.id}-${i}`} className="flex items-center gap-2">
-            {e.is_demo && <span className="rounded-full bg-muted/20 px-1.5 text-[10px] font-bold text-muted">Demo</span>}
+            {e.is_demo && <span className="rounded-md bg-white/[0.06] px-1.5 text-[10px] font-semibold text-muted">Пример</span>}
             <span className="h-1.5 w-1.5 rounded-full bg-accent" />
             {e.text}
           </span>

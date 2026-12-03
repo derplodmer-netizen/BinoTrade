@@ -53,6 +53,7 @@ class Settings(BaseSettings):
 
     # --- Modes ---
     mock_mode: bool = False                      # MockBrokerAdapter, synthetic quotes, never real money
+    ticker_examples: bool = False                # fill a quiet ticker with example lines (marked "Пример")
 
     # --- Trading switches (hard ceilings) ---
     auto_trading_enabled: bool = True

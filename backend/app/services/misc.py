@@ -16,13 +16,17 @@ from ..models import ActivityEvent, DepositEvent, Notification, User, utcnow
 
 log = logging.getLogger("misc")
 
+# Example lines for an empty ticker. Always sent with is_demo=True (the app shows a "Пример" label next to them),
+# never mention money or results, and use a masked name with a letter picked from the alphabet.
 DEMO_TEMPLATES = [
-    ("signal", "Сформирован сигнал {sym}"),
-    ("session_end", "Сессия завершена"),
-    ("lesson", "Трейдер завершил урок «Что такое экспирация»"),
-    ("session_start", "Запущен AUTO TRADE на счёте трейдера"),
-    ("bonus", "Пользователь получил приветственный бонус"),
+    ("signal", "{who} получил сигнал {sym}"),
+    ("broker_linked", "{who} подключил Binodex"),
+    ("signup", "{who} присоединился к BinoTrade"),
+    ("session_start", "{who} запустил автоторговлю"),
+    ("session_end", "{who} завершил сессию автоторговли"),
 ]
+DEMO_FILL_TO = 8
+DEMO_LETTERS = "АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЭЮЯ"
 OLD_LABEL = re.compile(r"Трейдер •••\d")
 DEMO_SYMBOLS = ["EUR/USD", "GBP/USD", "BTC", "USD/JPY", "AUD/CAD"]
 
@@ -43,11 +47,12 @@ async def activity_feed(limit: int = 20, with_demo: bool = False) -> list[dict]:
 
     out = [{"id": r.id, "kind": r.kind, "text": text_of(r), "is_demo": r.is_demo, "at": r.created_at.isoformat()}
            for r in rows]
-    if with_demo and len(out) < 6:
+    if with_demo and len(out) < DEMO_FILL_TO:
         rnd = random.Random(int(utcnow().timestamp()) // 60)
-        for i in range(6 - len(out)):
+        for i in range(DEMO_FILL_TO - len(out)):
             kind, tpl = rnd.choice(DEMO_TEMPLATES)
-            out.append({"id": -(i + 1), "kind": kind, "text": tpl.format(sym=rnd.choice(DEMO_SYMBOLS)),
+            who = rnd.choice(DEMO_LETTERS) + "*" * rnd.randint(3, 7)
+            out.append({"id": -(i + 1), "kind": kind, "text": tpl.format(who=who, sym=rnd.choice(DEMO_SYMBOLS)),
                         "is_demo": True, "at": utcnow().isoformat()})
     return out
 
