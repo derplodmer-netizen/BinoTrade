@@ -26,6 +26,7 @@ DEMO_TEMPLATES = [
     ("session_end", "{who} завершил сессию автоторговли"),
 ]
 DEMO_FILL_TO = 8
+DEMO_MIN_EXAMPLES = 5        # with examples on, always mix in at least this many
 DEMO_LETTERS = "АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЭЮЯ"
 OLD_LABEL = re.compile(r"Трейдер •••\d")
 DEMO_SYMBOLS = ["EUR/USD", "GBP/USD", "BTC", "USD/JPY", "AUD/CAD"]
@@ -47,13 +48,29 @@ async def activity_feed(limit: int = 20, with_demo: bool = False) -> list[dict]:
 
     out = [{"id": r.id, "kind": r.kind, "text": text_of(r), "is_demo": r.is_demo, "at": r.created_at.isoformat()}
            for r in rows]
-    if with_demo and len(out) < DEMO_FILL_TO:
+    # one person should not fill the whole line: keep at most 2 latest events per user
+    per_user: dict[int, int] = {}
+    kept = []
+    for r, item in zip(rows, out):
+        if r.user_id is not None:
+            per_user[r.user_id] = per_user.get(r.user_id, 0) + 1
+            if per_user[r.user_id] > 2:
+                continue
+        kept.append(item)
+    out = kept
+    if with_demo:
         rnd = random.Random(int(utcnow().timestamp()) // 60)
-        for i in range(DEMO_FILL_TO - len(out)):
+        examples = []
+        for i in range(max(DEMO_MIN_EXAMPLES, DEMO_FILL_TO - len(out))):
             kind, tpl = rnd.choice(DEMO_TEMPLATES)
             who = rnd.choice(DEMO_LETTERS) + "*" * rnd.randint(3, 7)
-            out.append({"id": -(i + 1), "kind": kind, "text": tpl.format(who=who, sym=rnd.choice(DEMO_SYMBOLS)),
-                        "is_demo": True, "at": utcnow().isoformat()})
+            examples.append({"id": -(i + 1), "kind": kind, "text": tpl.format(who=who, sym=rnd.choice(DEMO_SYMBOLS)),
+                             "is_demo": True, "at": utcnow().isoformat()})
+        # interleave: real, example, real, example ...
+        mixed = []
+        for i in range(max(len(out), len(examples))):
+            mixed += out[i:i + 1] + examples[i:i + 1]
+        out = mixed
     return out
 
 
