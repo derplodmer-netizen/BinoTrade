@@ -22,18 +22,18 @@ const n = (v: number) => v.toLocaleString('ru-RU')
 function TierRow({ t }: { t: Tier }) {
   const range = t.max === null ? `$${n(t.min)}+` : `$${n(t.min)} – $${n(t.max)}`
   return (
-    <div className={`flex items-center justify-between rounded-[18px] px-4 py-4 ${t.popular
+    <div className={`flex items-center justify-between rounded-2xl px-4 py-3.5 ${t.popular
       ? 'bg-gradient-to-b from-[#2A3550] to-[#1A2236] shadow-[0_0_0_1.5px_rgba(170,195,255,0.65),0_10px_30px_-8px_rgba(120,160,255,0.35)]'
-      : 'border border-white/[0.08] bg-card/80'}`}>
+      : 'border border-white/[0.06] bg-card'}`}>
       <div>
         {t.popular && (
           <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-gradient-to-b from-white to-[#C9D3E6] px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wide text-[#141A26]">
             <Zap className="h-3 w-3 fill-[#C9963B] text-[#C9963B]" /> Популярный
           </span>
         )}
-        <div className="text-[16px] font-extrabold">{range} <span className="font-semibold text-muted">депозит</span></div>
+        <div className="text-[15.5px] font-semibold tabular-nums">{range} <span className="font-normal text-muted">депозит</span></div>
       </div>
-      <div className="flex items-center gap-1.5 text-[17px] font-extrabold">
+      <div className="flex items-center gap-1.5 text-[16.5px] font-bold tabular-nums">
         <Zap className="h-4 w-4 fill-[#F2C14E] text-[#F2C14E]" /> {n(t.tokens)}
       </div>
     </div>
@@ -42,9 +42,9 @@ function TierRow({ t }: { t: Tier }) {
 
 function DepositTokens({ tiers, onDeposit, onCheck, checking }: { tiers: Tier[]; onDeposit: () => void; onCheck: () => void; checking: boolean }) {
   return (
-    <div className="space-y-3">
-      <div className="px-1">
-        <div className="text-[18px] font-extrabold">Токены за депозит</div>
+    <div className="space-y-2.5 pt-4">
+      <div className="px-0.5 pb-1">
+        <div className="text-[18px] font-bold">Токены за депозит</div>
         <p className="mt-1 text-[13px] leading-relaxed text-muted">Пополняешь реальный счёт Binodex — получаешь токены. Чем больше депозит, тем больше токенов.</p>
       </div>
       {tiers.length === 0 ? <Notice>Сейчас токены за депозит не начисляются.</Notice> : tiers.map((t) => <TierRow key={t.min} t={t} />)}
@@ -53,7 +53,7 @@ function DepositTokens({ tiers, onDeposit, onCheck, checking }: { tiers: Tier[];
       </p>
       <div className="grid grid-cols-2 gap-2">
         <Button onClick={onDeposit}><ArrowDownToLine className="h-4 w-4" /> Пополнить</Button>
-        <Button variant="secondary" onClick={onCheck} loading={checking}>Проверить депозит</Button>
+        <Button variant="secondary" onClick={onCheck} loading={checking}>Проверить</Button>
       </div>
       <p className="px-1 text-[11px] text-muted">Пополнение открывается на сайте Binodex — войди в тот же аккаунт. Токены — внутренняя единица BinoTrade для оплаты сигналов и автоторговли, их нельзя вывести или обменять.</p>
     </div>
@@ -85,14 +85,16 @@ export function TokensPage() {
   const d = q.data
   return (
     <div className="space-y-3">
-      <Card tone="hero" className="p-5">
-        <div className="text-[13px] font-semibold text-muted">Мои токены</div>
-        <div className="mt-1 text-[38px] font-extrabold leading-none tracking-tight">{d.balance}</div>
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <div className="rounded-[14px] bg-bg/50 px-3 py-2.5"><div className="text-[18px] font-extrabold">{d.prices.signal}</div><div className="text-[11.5px] text-muted">ток. за сигнал</div></div>
-          <div className="rounded-[14px] bg-bg/50 px-3 py-2.5"><div className="text-[18px] font-extrabold">{d.prices.auto_trade_session}</div><div className="text-[11.5px] text-muted">ток. за сессию автоторговли</div></div>
+      <section className="pt-1">
+        <div className="text-[13px] font-medium text-muted">Мои токены</div>
+        <div className="mt-1 flex items-center gap-2 text-[44px] font-bold leading-none tracking-[-0.03em]">
+          <Zap className="h-8 w-8 fill-[#F2C14E] text-[#F2C14E]" /> {d.balance.toLocaleString('ru-RU')}
         </div>
-      </Card>
+        <div className="mt-3 flex gap-4 text-[13px] text-muted">
+          <span>Сигнал — <b className="font-semibold text-ink">{d.prices.signal}</b></span>
+          <span>Сессия автоторговли — <b className="font-semibold text-ink">{d.prices.auto_trade_session}</b></span>
+        </div>
+      </section>
       <DepositTokens tiers={d.deposit?.tiers ?? []} checking={check.isPending}
         onDeposit={() => openExternal(`${(status.data?.platform_url || 'https://binodex.app').replace(/\/$/, '')}/?deposit=crypto`)}
         onCheck={() => check.mutate()} />
@@ -181,7 +183,7 @@ export function StatsPage() {
   return (
     <div className="space-y-3">
       <Segmented value={acc} onChange={setAcc} options={[
-        { value: 'demo', label: 'DEMO' }, { value: 'real', label: 'REAL' }, { value: 'mock', label: 'MOCK' }, { value: 'signals', label: 'SIGNALS' }]} />
+        { value: 'demo', label: 'Демо' }, { value: 'real', label: 'Реальный' }, { value: 'mock', label: 'Тест' }, { value: 'signals', label: 'Сигналы' }]} />
       {acc === 'signals' ? (
         <Card className="space-y-3">
           <Block b={d.signals.executed} />
@@ -192,7 +194,7 @@ export function StatsPage() {
           <Segmented value={period} onChange={setPeriod} options={[
             { value: 'total', label: 'Всё' }, { value: 'day', label: 'День' }, { value: 'week', label: 'Неделя' }, { value: 'month', label: 'Месяц' }]} />
           <Card><Block b={d[acc][period]} /></Card>
-          <p className="px-1 text-[11px] text-muted">Только подтверждённые брокером результаты. DEMO, REAL и MOCK считаются отдельно.</p>
+          <p className="px-1 text-[11px] text-muted">Только подтверждённые брокером результаты. Демо, реальный и тестовый счёт считаются отдельно.</p>
         </>
       )}
       <SectionTitle>Сессии автоторговли</SectionTitle>
@@ -207,10 +209,10 @@ export function StatsPage() {
         <Card className="divide-y divide-line py-1">
           {list.slice(0, 50).map((t: any) => (
             <div key={t.id} className="flex items-center justify-between py-2.5">
-              <div><div className="text-[14px]">{t.symbol} <span className={t.direction === 'up' ? 'text-profit' : 'text-loss'}>{t.direction.toUpperCase()}</span></div>
+              <div><div className="text-[14px]">{t.symbol} <span className={t.direction === 'up' ? 'text-profit' : 'text-loss'}>{t.direction === 'up' ? 'вверх' : 'вниз'}</span></div>
                 <div className="text-[11.5px] text-muted">{dateTime(t.opened_at)} · {money(t.stake)} · {t.source === 'signal' ? 'сигнал' : 'авто'}</div></div>
               <div className="text-right"><div className={`font-mono font-semibold ${pnlClass(t.pnl)}`}>{t.result === 'pending' ? '…' : money(t.pnl, true)}</div>
-                <div className="text-[11px] uppercase text-muted">{t.result}</div></div>
+                <div className="text-[11px] text-muted">{t.result === 'WIN' ? 'плюс' : t.result === 'LOSS' ? 'минус' : t.result}</div></div>
             </div>
           ))}
         </Card>

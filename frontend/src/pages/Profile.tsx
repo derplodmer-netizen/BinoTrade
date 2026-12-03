@@ -46,8 +46,8 @@ function BalanceCard() {
   return (
     <Card className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
-        <Stat label="DEMO" value={money(d.demo.available)} className="text-profit" />
-        <Stat label="REAL" value={money(d.real.available)} />
+        <Stat label="Демо-счёт" value={money(d.demo.available)} />
+        <Stat label="Реальный счёт" value={money(d.real.available)} />
       </div>
       <div className="text-[11.5px] text-muted">Мин. сделка {money(d.min_trade_amount)} · уровень {d.level || '—'}</div>
       <div className="grid grid-cols-2 gap-2">
@@ -88,18 +88,18 @@ function RealTerms() {
         <>
           <Notice kind="danger">Автоматическая торговля на реальном счёте может привести к потере средств. Результат не гарантирован. Используйте только суммы, потерю которых готовы принять.</Notice>
           <Toggle checked={agree} onChange={setAgree} label="Я понимаю риски и принимаю условия" />
-          <Button full variant="danger" disabled={!agree} loading={accept.isPending} onClick={() => accept.mutate()}>Разрешить торговлю на REAL</Button>
+          <Button full variant="danger" disabled={!agree} loading={accept.isPending} onClick={() => accept.mutate()}>Разрешить торговлю на реальном счёте</Button>
         </>
       ) : (
         <>
           <div className="text-[13px] text-muted">Условия приняты. Убыток сегодня: {money(r.loss_today)} · лимит: {r.limits.daily_loss !== null ? money(r.limits.daily_loss) : 'не задан'}</div>
-          <Field label="Мой дневной лимит убытка на REAL, USD" hint="Действует более строгий из вашего и серверного лимита">
+          <Field label="Мой дневной лимит убытка на реальном счёте, USD" hint="Действует более строгий из вашего и серверного лимита">
             <div className="flex gap-2">
               <Input inputMode="decimal" placeholder={r.limits.user_daily_loss ?? 'не задан'} value={limit} onChange={(e) => setLimit(e.target.value)} />
               <Button variant="secondary" onClick={() => setL.mutate()} loading={setL.isPending}>OK</Button>
             </div>
           </Field>
-          <Button variant="ghost" full onClick={async () => { if (await confirmDialog('Отозвать разрешение на торговлю REAL?')) revoke.mutate() }}>Отозвать разрешение</Button>
+          <Button variant="ghost" full onClick={async () => { if (await confirmDialog('Отозвать разрешение на торговлю реальными деньгами?')) revoke.mutate() }}>Отозвать разрешение</Button>
         </>
       )}
     </Card>
@@ -137,7 +137,7 @@ export default function ProfilePage() {
           <div className="font-semibold">{m.first_name ?? ''} {m.username && <span className="text-muted">@{m.username}</span>}</div>
           <div className="text-[12px] text-muted">ID {m.id} · с {dateTime(m.registered_at).split(',')[0]}</div>
         </div>
-        {m.role !== 'USER' && <Link to="/admin" className="rounded-lg bg-accent-soft px-2 py-1 text-[12px] font-semibold text-accent"><Shield className="mr-1 inline h-3.5 w-3.5" />{m.role}</Link>}
+        {m.role !== 'USER' && <Link to="/admin" className="rounded-lg bg-accent-soft px-2 py-1 text-[12px] font-semibold text-accent"><Shield className="mr-1 inline h-3.5 w-3.5" />Админка</Link>}
       </Card>
 
       <SectionTitle>Брокер</SectionTitle>

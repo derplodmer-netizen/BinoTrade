@@ -4,15 +4,15 @@ import { ApiError, errorText } from '../lib/api'
 
 // Surfaces: `card` for regular blocks, `hero` (gradient hairline + lift) for the one key block of a screen.
 export function Card({ children, className = '', tone = 'card' }: { children: ReactNode; className?: string; tone?: 'card' | 'hero' | 'flat' }) {
-  const t = tone === 'hero' ? 'edge bg-gradient-to-b from-card2 to-card shadow-lift'
-    : tone === 'flat' ? 'bg-card/60' : 'border border-white/[0.07] bg-card/80 backdrop-blur-md'
-  return <div className={`rounded-xl2 p-4 ${t} ${className}`}>{children}</div>
+  const t = tone === 'hero' ? 'border border-white/[0.09] bg-card2 shadow-lift'
+    : tone === 'flat' ? 'bg-card/60' : 'border border-white/[0.06] bg-card'
+  return <div className={`rounded-2xl p-4 ${t} ${className}`}>{children}</div>
 }
 
 export function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
-    <div className="mb-2 mt-6 flex items-baseline justify-between px-1">
-      <h2 className="text-[15px] font-bold tracking-tight text-ink">{children}</h2>
+    <div className="mb-2.5 mt-7 flex items-baseline justify-between px-0.5">
+      <h2 className="text-[13px] font-semibold text-muted">{children}</h2>
       {right}
     </div>
   )
@@ -26,19 +26,19 @@ type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 export function Button({ variant = 'primary', loading, full, className = '', children, disabled, ...rest }: BtnProps) {
   const styles: Record<string, string> = {
-    primary: 'bg-gradient-to-b from-[#6A9DFF] to-[#2F66F0] text-white shadow-glow hover:brightness-110',
-    secondary: 'bg-card2 text-ink border border-line hover:border-muted/40',
+    primary: 'bg-accent text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] hover:bg-[#5A88FF] active:bg-accent-deep',
+    secondary: 'bg-card2 text-ink shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)] hover:bg-[#1B2130]',
     ghost: 'text-muted hover:text-ink',
-    danger: 'bg-loss/12 text-loss border border-loss/30',
-    up: 'bg-gradient-to-b from-[#5ED39A] to-profit text-[#04170D]',
-    down: 'bg-gradient-to-b from-[#F47E78] to-loss text-[#1C0606]',
+    danger: 'bg-loss/10 text-loss shadow-[inset_0_0_0_1px_rgba(255,93,110,0.28)]',
+    up: 'bg-profit text-[#03170D]',
+    down: 'bg-loss text-white',
   }
   return (
     <button
       {...rest}
       disabled={disabled || loading}
-      className={`inline-flex h-12 items-center justify-center gap-2 rounded-[14px] px-4 text-[15px] font-bold tracking-tight transition
-        active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none ${styles[variant]} ${full ? 'w-full' : ''} ${className}`}
+      className={`inline-flex h-12 select-none items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-semibold transition-[background-color,transform,opacity]
+        duration-150 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-40 ${styles[variant]} ${full ? 'w-full' : ''} ${className}`}
     >
       {loading && <Loader2 className="h-4 w-4 animate-spin" />}
       {children}
@@ -47,7 +47,7 @@ export function Button({ variant = 'primary', loading, full, className = '', chi
 }
 
 export function Badge({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${className}`}>{children}</span>
+  return <span className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${className}`}>{children}</span>
 }
 
 export function AccountBadge({ account }: { account: string | null | undefined }) {
@@ -62,17 +62,32 @@ export function Segmented<T extends string | number>({ value, options, onChange 
   onChange: (v: T) => void
 }) {
   return (
-    <div className="flex gap-1 rounded-[14px] border border-line/70 bg-card p-1">
+    <div className="flex gap-0.5 rounded-xl bg-card p-[3px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]">
       {options.map((o) => (
         <button
           key={String(o.value)}
           disabled={o.disabled}
           onClick={() => onChange(o.value)}
-          className={`flex-1 rounded-[10px] py-2 text-[13px] font-bold transition disabled:opacity-30 ${
-            o.value === value ? 'bg-card2 text-ink shadow-[inset_0_0_0_1px_rgba(91,146,255,0.5)]' : 'text-muted hover:text-ink'
+          className={`flex-1 rounded-[9px] py-[7px] text-[13px] font-semibold transition-colors disabled:opacity-30 ${
+            o.value === value ? 'bg-[#232A3B] text-ink shadow-[0_1px_2px_rgba(0,0,0,0.4)]' : 'text-muted hover:text-ink'
           }`}
         >
           {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// Underline tabs for switching a whole screen mode (lighter than a segmented control).
+export function Tabs<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void }) {
+  return (
+    <div className="flex gap-6 border-b border-white/[0.07]">
+      {options.map((o) => (
+        <button key={o.value} onClick={() => onChange(o.value)}
+          className={`relative -mb-px pb-2.5 text-[15px] font-semibold transition-colors ${o.value === value ? 'text-ink' : 'text-muted hover:text-ink'}`}>
+          {o.label}
+          <span className={`absolute inset-x-0 bottom-0 h-[2px] rounded-full ${o.value === value ? 'bg-accent' : 'bg-transparent'}`} />
         </button>
       ))}
     </div>
@@ -93,7 +108,7 @@ export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
       {...props}
-      className={`h-12 w-full rounded-[14px] border border-line bg-bg/60 px-4 text-[15px] font-semibold text-ink outline-none transition
+      className={`h-12 w-full rounded-xl border border-line bg-bg/60 px-4 text-[15px] font-semibold text-ink outline-none transition
         placeholder:font-medium placeholder:text-muted/50 focus:border-accent/70 focus:bg-bg ${props.className ?? ''}`}
     />
   )
@@ -104,8 +119,8 @@ export function Toggle({ checked, onChange, label, disabled }: { checked: boolea
     <button role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)}
       className="flex w-full items-center justify-between gap-3 py-2.5 text-left disabled:opacity-40">
       <span className="text-[14px] font-medium">{label}</span>
-      <span className={`relative h-7 w-12 shrink-0 rounded-full transition ${checked ? 'bg-accent' : 'bg-line'}`}>
-        <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? 'left-6' : 'left-1'}`} />
+      <span className={`relative h-[26px] w-[44px] shrink-0 rounded-full transition-colors ${checked ? 'bg-accent' : 'bg-[#2A3142]'}`}>
+        <span className={`absolute top-[3px] h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? 'left-[21px]' : 'left-[3px]'}`} />
       </span>
     </button>
   )
@@ -130,7 +145,7 @@ export function Loading({ text = 'Загрузка…' }: { text?: string }) {
 }
 
 export function Skeleton({ className = 'h-16' }: { className?: string }) {
-  return <div className={`animate-pulse rounded-xl2 bg-card ${className}`} />
+  return <div className={`animate-pulse rounded-2xl bg-card ${className}`} />
 }
 
 function StateIcon({ children, tone = 'muted' }: { children: ReactNode; tone?: 'muted' | 'loss' }) {

@@ -29,11 +29,11 @@ function Ring({ left, total, color, label }: { left: number; total: number; colo
     <div className="flex flex-col items-center">
       <div className="relative h-[76px] w-[76px]">
         <svg viewBox="0 0 76 76" className="h-full w-full -rotate-90">
-          <circle cx="38" cy="38" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="6" />
-          <circle cx="38" cy="38" r={r} fill="none" stroke={color} strokeWidth="6" strokeLinecap="round"
-            strokeDasharray={c} strokeDashoffset={c * (1 - frac)} style={{ transition: 'stroke-dashoffset .25s linear', filter: `drop-shadow(0 0 6px ${color})` }} />
+          <circle cx="38" cy="38" r={r} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="4" />
+          <circle cx="38" cy="38" r={r} fill="none" stroke={color} strokeWidth="4" strokeLinecap="round"
+            strokeDasharray={c} strokeDashoffset={c * (1 - frac)} style={{ transition: 'stroke-dashoffset .25s linear' }} />
         </svg>
-        <span className="absolute inset-0 flex items-center justify-center text-[20px] font-extrabold">{left}</span>
+        <span className="absolute inset-0 flex items-center justify-center text-[20px] font-bold tabular-nums">{left}</span>
       </div>
       <span className="mt-1 text-[11px] font-semibold text-muted">{label}</span>
     </div>
@@ -43,8 +43,8 @@ function Ring({ left, total, color, label }: { left: number; total: number; colo
 function Row({ k, v, cls = '' }: { k: string; v: string; cls?: string }) {
   return (
     <div className="flex items-center justify-between py-2.5">
-      <span className="text-[13px] text-muted">{k}</span>
-      <span className={`text-[15px] font-bold ${cls}`}>{v}</span>
+      <span className="text-[13.5px] text-muted">{k}</span>
+      <span className={`text-[15px] font-semibold tabular-nums ${cls}`}>{v}</span>
     </div>
   )
 }
@@ -63,36 +63,37 @@ function Ticket({ sig, now }: { sig: Signal; now: number }) {
       : null
   const res = sig.result
   return (
-    <Card tone="hero" className="space-y-4 p-5">
+    <Card tone="hero" className="overflow-hidden !p-0">
+      <div className={`h-1 ${up ? 'bg-profit' : 'bg-loss'}`} />
+      <div className="space-y-4 p-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="text-[18px] font-extrabold">{sig.symbol}</span>
-          {sig.is_otc && <Badge className="bg-card2 text-muted">OTC</Badge>}
+          <span className="text-[16px] font-semibold">{sig.symbol.replace(/ OTC$/, '')}</span>
+          {sig.is_otc && <Badge className="bg-white/[0.06] text-muted">OTC</Badge>}
         </div>
         <Badge className={RISK_LABEL[sig.risk].cls}>{RISK_LABEL[sig.risk].text}</Badge>
       </div>
 
-      <div className={`flex items-center gap-4 rounded-[18px] p-4 ${up ? 'bg-gradient-to-br from-profit/25 to-profit/5' : 'bg-gradient-to-br from-loss/25 to-loss/5'}`}>
-        <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${up ? 'bg-profit text-[#03140C]' : 'bg-loss text-white'}`}
-          style={{ boxShadow: `0 0 28px -4px ${up ? '#3DDC97' : '#FF5C6C'}` }}>
-          {up ? <ArrowUpRight className="h-9 w-9" strokeWidth={2.75} /> : <ArrowDownRight className="h-9 w-9" strokeWidth={2.75} />}
+      <div className="flex items-center gap-4">
+        <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-xl ${up ? 'bg-profit/15 text-profit' : 'bg-loss/15 text-loss'}`}>
+          {up ? <ArrowUpRight className="h-8 w-8" strokeWidth={2.5} /> : <ArrowDownRight className="h-8 w-8" strokeWidth={2.5} />}
         </div>
         <div className="min-w-0 flex-1">
-          <div className={`text-[32px] font-extrabold leading-none tracking-tight ${up ? 'text-profit' : 'text-loss'}`}>{up ? 'Вверх' : 'Вниз'}</div>
-          <div className="mt-1.5 text-[13px] font-semibold text-ink/75">сделка на {expiryLabel(sig.expiry_sec)}</div>
+          <div className={`text-[34px] font-bold leading-none tracking-[-0.02em] ${up ? 'text-profit' : 'text-loss'}`}>{up ? 'Вверх' : 'Вниз'}</div>
+          <div className="mt-1.5 text-[13px] text-muted">сделка на {expiryLabel(sig.expiry_sec)}</div>
         </div>
         {ring}
       </div>
 
       {res && (
-        <div className={`rounded-[16px] px-4 py-3 text-center ${res === 'WIN' ? 'bg-profit/15 text-profit' : res === 'LOSS' ? 'bg-loss/15 text-loss' : 'bg-card2 text-muted'}`}>
-          <div className="text-[22px] font-extrabold">{res === 'WIN' ? 'Сигнал зашёл' : res === 'LOSS' ? 'Сигнал не зашёл' : 'Цена не изменилась'}</div>
+        <div className={`rounded-xl px-4 py-3 text-center ${res === 'WIN' ? 'bg-profit/12 text-profit' : res === 'LOSS' ? 'bg-loss/12 text-loss' : 'bg-white/[0.05] text-muted'}`}>
+          <div className="text-[20px] font-bold">{res === 'WIN' ? 'Сигнал зашёл' : res === 'LOSS' ? 'Сигнал не зашёл' : 'Цена не изменилась'}</div>
           <div className="mt-0.5 text-[12.5px] font-semibold opacity-80">цена закрытия {price(sig.close_price)}</div>
         </div>
       )}
       {phase === 'grading' && <Notice>Сделка закрылась, сверяем цену закрытия по котировкам Binodex…</Notice>}
 
-      <div className="divide-y divide-white/[0.06] rounded-[16px] bg-bg/40 px-4">
+      <div className="divide-y divide-white/[0.06] border-y border-white/[0.06]">
         <Row k="Цена входа" v={price(sig.price)} />
         <Row k="Войти до" v={hms(sig.enter_by)} cls={phase === 'entry' ? 'text-accent' : ''} />
         <Row k="Закрытие" v={hms(sig.close_at)} />
@@ -100,7 +101,7 @@ function Ticket({ sig, now }: { sig: Signal; now: number }) {
       </div>
 
       {phase === 'entry' && sig.link && (
-        <Button full onClick={() => openExternal(sig.link!)}><ExternalLink className="h-4 w-4" /> Открыть {sig.symbol} в Binodex</Button>
+        <Button full onClick={() => openExternal(sig.link!)}><ExternalLink className="h-4 w-4" /> Открыть сделку в Binodex</Button>
       )}
       {phase === 'entry' && !sig.link && (
         <p className="text-center text-[12.5px] text-muted">Открой {sig.symbol} в Binodex и поставь сделку {up ? 'вверх' : 'вниз'} на {expiryLabel(sig.expiry_sec)}.</p>
@@ -111,44 +112,46 @@ function Ticket({ sig, now }: { sig: Signal; now: number }) {
         Почему этот сигнал <ChevronDown className={`h-4 w-4 transition ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div className="space-y-2 rounded-[14px] bg-card2 p-3 text-[12.5px] leading-relaxed text-muted">
+        <div className="space-y-2 rounded-xl bg-white/[0.04] p-3 text-[12.5px] leading-relaxed text-muted">
           <p className="text-ink/85">{sig.summary}</p>
           <p>{sig.basis}</p>
         </div>
       )}
+      </div>
     </Card>
   )
 }
 
-// Track record of the user's own graded signals: the headline numbers of the screen.
+// Track record of the user's own graded signals: the headline of the Options screen.
 export function SignalStats() {
   const h = useQuery({ queryKey: ['signal-history'], queryFn: () => api<{ items: Signal[] }>('/signals/history?limit=100') })
   const items = (h.data?.items ?? []).filter((s) => s.result)
   const wins = items.filter((s) => s.result === 'WIN').length
   const losses = items.filter((s) => s.result === 'LOSS').length
   const rate = wins + losses ? Math.round((100 * wins) / (wins + losses)) : null
-  const chip = (v: string, k: string, cls: string) => (
-    <div className="rounded-[16px] border border-white/[0.07] bg-bg/50 px-2 py-3 text-center">
-      <div className={`text-[22px] font-extrabold leading-none ${cls}`}>{v}</div>
-      <div className="mt-1.5 text-[11.5px] font-semibold text-muted">{k}</div>
-    </div>
-  )
+  const recent = items.slice(0, 30).reverse()
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-3 gap-2">
-        {chip(String(wins), 'зашли', 'text-profit')}
-        {chip(String(losses), 'не зашли', 'text-loss')}
-        {chip(rate === null ? '—' : `${rate}%`, 'точность', 'text-accent')}
-      </div>
-      {items.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {items.slice(0, 24).map((s) => (
-            <span key={s.id} title={`${s.symbol} ${hms(s.created_at)}`}
-              className={`h-2 w-5 rounded-full ${s.result === 'WIN' ? 'bg-profit' : s.result === 'LOSS' ? 'bg-loss' : 'bg-muted/40'}`} />
-          ))}
+    <section className="pt-1">
+      <div className="flex items-end justify-between">
+        <div>
+          <div className="text-[13px] font-medium text-muted">Точность моих сигналов</div>
+          <div className="mt-1 text-[44px] font-bold leading-none tracking-[-0.03em]">{rate === null ? '—' : `${rate}%`}</div>
         </div>
-      )}
-    </div>
+        <div className="flex gap-5 pb-1 text-right">
+          <div><div className="text-[20px] font-bold leading-none text-profit">{wins}</div><div className="mt-1 text-[12px] text-muted">зашли</div></div>
+          <div><div className="text-[20px] font-bold leading-none text-loss">{losses}</div><div className="mt-1 text-[12px] text-muted">нет</div></div>
+        </div>
+      </div>
+      <div className="mt-4 flex h-1.5 gap-[3px]" aria-label="Последние сигналы">
+        {recent.length === 0
+          ? <div className="flex-1 rounded-full bg-card2" />
+          : recent.map((s) => (
+            <span key={s.id} title={`${s.symbol} ${hms(s.created_at)}`}
+              className={`flex-1 rounded-full ${s.result === 'WIN' ? 'bg-profit' : s.result === 'LOSS' ? 'bg-loss' : 'bg-muted/40'}`} />
+          ))}
+      </div>
+      {recent.length === 0 && <p className="mt-2 text-[12.5px] text-muted">Здесь появятся результаты твоих сигналов.</p>}
+    </section>
   )
 }
 
@@ -188,10 +191,10 @@ export function SignalPanel({ assetId, expiry, enabled, cost }: { assetId: numbe
 
   return (
     <div className="space-y-3">
-      <Button full onClick={() => request.mutate()} loading={request.isPending} disabled={busy}>
+      <Button full variant={busy ? 'secondary' : 'primary'} onClick={() => request.mutate()} loading={request.isPending} disabled={busy}>
         <Radar className="h-4 w-4" /> {busy ? 'Сигнал в работе' : sig ? 'Следующий сигнал' : 'Получить сигнал'}
       </Button>
-      <div className="text-center text-[11.5px] text-muted">{cost > 0 ? `Сигнал — ${cost} ток., если сигнала нет — бесплатно` : 'Сигналы бесплатные'}</div>
+      <div className="text-center text-[12px] text-muted">{cost > 0 ? `Сигнал — ${cost} ток., если сигнала нет — бесплатно` : 'Сигналы бесплатные'}</div>
 
       {resp && !sig && (
         <Card>
