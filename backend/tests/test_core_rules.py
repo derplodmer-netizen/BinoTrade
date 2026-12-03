@@ -10,9 +10,25 @@ import pytest
 
 from app.admin.permissions import can, grantable, resolve_role, setting_permission
 from app.core.runtime_rules import SettingError, merge, validate_override
-from app.core.telegram_auth import AuthError, issue_session, read_session, sign_init_data, validate_init_data
-from app.tokens.service import InsufficientTokens, MemoryTokenStore, TokenRuleError, TokenService
-from app.trading.risk import RiskContext, RiskLimits, check_order, validate_session_config
+from app.core.telegram_auth import (
+    AuthError,
+    issue_session,
+    read_session,
+    sign_init_data,
+    validate_init_data,
+)
+from app.tokens.service import (
+    InsufficientTokens,
+    MemoryTokenStore,
+    TokenRuleError,
+    TokenService,
+)
+from app.trading.risk import (
+    RiskContext,
+    RiskLimits,
+    check_order,
+    validate_session_config,
+)
 
 from .helpers import Env, run
 
@@ -251,3 +267,11 @@ def test_deposit_tiers_and_split():
     assert split_new_deposits(1, 150.0, 150.0) == [150.0]
     assert split_new_deposits(3, 500.0, 300.0) == [100.0, 100.0, 300.0]
     assert split_new_deposits(2, None, 80.0) == [None, None]
+
+
+def test_ticker_name_mask():
+    from app.core.masking import mask_name
+    assert mask_name("Алексей") == "А******"
+    assert mask_name("Ян") == "Я***"
+    assert mask_name("@ivan_petrov_long") == "I*******"
+    assert mask_name(None) == "Трейдер" and mask_name("  ") == "Трейдер"

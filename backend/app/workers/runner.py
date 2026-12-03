@@ -21,7 +21,7 @@ from ..models import SystemSetting, TradeSession, User, UserSettings, utcnow
 from ..services import signals as signal_svc
 from ..services.misc import notify
 from ..services.sessions import report_text
-from ..services.users import add_activity, anon_name
+from ..services.users import add_activity
 
 log = logging.getLogger("worker")
 LOCK_KEY = 4_206_771_337
@@ -147,7 +147,7 @@ class Runner:
             report += f"\n\nСессия завершилась без сделок — {charged} ток. возвращены."
         await notify(user_id, "session_report", report, f"session_report:{session_id}",
                      {"route": "stats", "button": "Открыть статистику"})
-        await add_activity("session_end", f"{anon_name(user_id)} завершил торговую сессию", user_id=user_id,
+        await add_activity("session_end", "{who} завершил торговую сессию", user_id=user_id,
                            is_demo=self.c.settings.mock_mode)
         async with session_scope() as s:
             sess = await s.get(TradeSession, session_id)
