@@ -249,7 +249,7 @@ export function SignalPanel({ assetId, expiry, enabled, cost, market }: { assetI
       )}
 
       {sig && <Ticket sig={sig} now={now} receivedAt={resp?.receivedAt ?? Date.now()} onRepeat={() => request.mutate()} repeating={request.isPending} />}
-      <p className="px-1 text-center text-[11px] text-muted">Анализ сигналов строиться на индикаторном движении.</p>
+      <p className="px-1 text-center text-[11px] text-muted">Анализ сигналов строится на индикаторном движении.</p>
     </div>
   )
 }
