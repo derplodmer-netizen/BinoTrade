@@ -6,10 +6,13 @@ import { useState } from 'react'
 import { Badge, Button, Card, Empty, ErrorState, Field, Input, Loading, Notice, SectionTitle, Segmented, Stat, Toggle } from '../../components/ui'
 import { api, errorText, newIdempotencyKey } from '../../lib/api'
 import { dateTime, money, pnlClass } from '../../lib/format'
+import { AssetPicker, type Asset } from '../../components/AssetPicker'
+import { useConfig } from '../../lib/hooks'
 import { confirmDialog } from '../../lib/telegram'
+import { ExpiryGrid, expiryCode } from '../Options'
 import { useApp } from '../../store/app'
 
-type Tab = 'overview' | 'users' | 'trading' | 'education' | 'system' | 'audit'
+type Tab = 'overview' | 'users' | 'managed' | 'trading' | 'education' | 'system' | 'audit'
 
 function useAdmin<T = any>(key: unknown[], path: string, enabled = true) {
   return useQuery({ queryKey: ['admin', ...key], queryFn: () => api<T>(`/admin${path}`), enabled })
@@ -379,6 +382,106 @@ function Audit() {
   )
 }
 
+// ------------------------------------------------------------------ managed trading (experienced trader)
+type MUser = { user_id: number; name: string; username: string | null; linked: boolean; kill_switch: boolean; blocked: boolean
+  consent: { demo: boolean; real: boolean; max_stake: string }; balances: Record<string, string | null> }
+
+const ORDER_STATUS: Record<string, string> = { pending: 'в очереди', sent: 'отправлена', confirmed: 'открыта', failed: 'не открыта', unknown: 'проверяется' }
+
+function ManagedTicket({ u, onBack }: { u: MUser; onBack: () => void }) {
+  const qc = useQueryClient()
+  const showToast = useApp((st) => st.showToast)
+  const cfg = useConfig()
+  const accounts = (['demo', 'real'] as const).filter((a) => u.consent[a])
+  const [account, setAccount] = useState<'demo' | 'real'>(accounts[0] ?? 'demo')
+  const [assetId, setAssetId] = useState<number | null>(null)
+  const [asset, setAsset] = useState<Asset | null>(null)
+  const [expiry, setExpiry] = useState(60)
+  const [stake, setStake] = useState('1')
+  const orders = useAdmin<{ items: any[] }>(['managed-orders', u.user_id], `/managed/orders?user_id=${u.user_id}`)
+  const place = useMutation({
+    mutationFn: (direction: 'up' | 'down') => api<any>('/admin/managed/trade', {
+      body: { user_id: u.user_id, account, asset_id: assetId, direction, stake, expiry_sec: expiry } }),
+    onSuccess: (r) => { showToast(`Сделка ${r.symbol} отправлена`, 'ok'); setTimeout(() => qc.invalidateQueries({ queryKey: ['admin', 'managed-orders'] }), 2500) },
+    onError: (e) => showToast(errorText(e), 'error'),
+  })
+  const go = async (direction: 'up' | 'down') => {
+    if (!asset) return
+    const ok = await confirmDialog(`${u.name}: ${asset.symbol} ${direction === 'up' ? 'ВВЕРХ' : 'ВНИЗ'}, $${stake}, ${expiryCode(expiry)}, ${account === 'real' ? 'РЕАЛЬНЫЙ' : 'демо'} счёт. Открыть?`)
+    if (ok) place.mutate(direction)
+  }
+  const over = Number(stake) > Number(u.consent.max_stake)
+  return (
+    <div className="space-y-3">
+      <button onClick={onBack} className="flex items-center gap-1 text-[13px] font-semibold text-muted"><ChevronLeft className="h-4 w-4" /> Все трейдеры</button>
+      <Card className="space-y-1">
+        <div className="text-[17px] font-bold">{u.name}{u.username ? <span className="ml-1.5 text-[13px] font-normal text-muted">@{u.username}</span> : null}</div>
+        <div className="text-[12.5px] text-muted">Лимит пользователя на сделку: ${u.consent.max_stake}</div>
+        {u.kill_switch && <Notice kind="danger">У пользователя включён личный стоп — сделки не откроются.</Notice>}
+      </Card>
+      <Segmented value={account} onChange={setAccount} options={accounts.map((a) => ({
+        value: a, label: `${a === 'real' ? 'Реальный' : 'Демо'} · ${u.balances[a] != null ? money(u.balances[a]!) : '—'}` }))} />
+      <SectionTitle>Пара</SectionTitle>
+      <AssetPicker expiry={expiry} selected={assetId} allowScanner={false} onSelect={(id, a) => { setAssetId(id); setAsset(a ?? null) }} />
+      <SectionTitle>Время сделки</SectionTitle>
+      <ExpiryGrid value={expiry} onChange={setExpiry} options={cfg.data?.expiries ?? [60]}
+        isDisabled={(e) => (asset ? e < asset.min_expiry || e > asset.max_expiry : false)} />
+      <SectionTitle>Сумма</SectionTitle>
+      <Input inputMode="decimal" value={stake} onChange={(e) => setStake(e.target.value.replace(',', '.'))} />
+      {over && <Notice kind="warn">Больше лимита пользователя (${u.consent.max_stake}) — сервер не откроет сделку.</Notice>}
+      <div className="grid grid-cols-2 gap-2 pt-1">
+        <Button variant="up" disabled={!asset || over || place.isPending || !(Number(stake) > 0)} onClick={() => go('up')}>Вверх</Button>
+        <Button variant="down" disabled={!asset || over || place.isPending || !(Number(stake) > 0)} onClick={() => go('down')}>Вниз</Button>
+      </div>
+      <SectionTitle>Сделки трейдера на этом счёте</SectionTitle>
+      {(orders.data?.items ?? []).length === 0 ? <Empty title="Пока нет" /> : (
+        <Card className="divide-y divide-line py-1">
+          {orders.data!.items.slice(0, 20).map((o) => (
+            <div key={o.order_id} className="flex items-center justify-between py-2.5 text-[13.5px]">
+              <div><div>{o.symbol} <span className={o.direction === 'up' ? 'text-profit' : 'text-loss'}>{o.direction === 'up' ? 'вверх' : 'вниз'}</span> · ${o.stake}</div>
+                <div className="text-[11.5px] text-muted">{dateTime(o.created_at)} · {o.account === 'real' ? 'реальный' : 'демо'} · {ORDER_STATUS[o.status] ?? o.status}{o.error ? ` · ${o.error}` : ''}</div></div>
+              <div className={`font-semibold ${pnlClass(o.pnl)}`}>{o.result && o.result !== 'pending' ? money(o.pnl, true) : '…'}</div>
+            </div>
+          ))}
+        </Card>
+      )}
+    </div>
+  )
+}
+
+function Managed() {
+  const q = useAdmin<{ items: MUser[] }>(['managed-users'], '/managed/users')
+  const [sel, setSel] = useState<MUser | null>(null)
+  if (sel) return <ManagedTicket u={sel} onBack={() => setSel(null)} />
+  if (q.isLoading) return <Loading />
+  if (q.isError) return <ErrorState error={q.error} />
+  const items = q.data!.items
+  return (
+    <div className="space-y-3">
+      <p className="px-0.5 text-[13px] text-muted">Пользователи, которые разрешили открывать сделки на своём счёте. Каждая сделка — в пределах их лимита, с уведомлением и записью в журнал.</p>
+      {items.length === 0 ? <Empty title="Пока никто не разрешил управление" /> : (
+        <Card className="divide-y divide-line py-0">
+          {items.map((u) => (
+            <button key={u.user_id} onClick={() => setSel(u)} disabled={!u.linked || u.blocked}
+              className="flex w-full items-center justify-between py-3 text-left disabled:opacity-40">
+              <div>
+                <div className="text-[14.5px] font-semibold">{u.name}</div>
+                <div className="text-[12px] text-muted">
+                  {u.consent.demo ? 'демо' : ''}{u.consent.demo && u.consent.real ? ' + ' : ''}{u.consent.real ? 'реальный' : ''} · лимит ${u.consent.max_stake}
+                  {!u.linked ? ' · Binodex не подключён' : ''}{u.kill_switch ? ' · личный стоп' : ''}
+                </div>
+              </div>
+              <div className="text-right text-[13px] tabular-nums">
+                {Object.entries(u.balances).map(([a, b]) => <div key={a}><span className="text-muted">{a === 'real' ? 'Р' : 'Д'}</span> {b != null ? money(String(b)) : '—'}</div>)}
+              </div>
+            </button>
+          ))}
+        </Card>
+      )}
+    </div>
+  )
+}
+
 export default function AdminPage() {
   const me = useQuery({ queryKey: ['admin', 'me'], queryFn: () => api<{ role: string; permissions: string[] }>('/admin/me'), retry: false })
   const [tab, setTab] = useState<Tab>('overview')
@@ -387,6 +490,7 @@ export default function AdminPage() {
   const perms = me.data!.permissions
   const tabs: { value: Tab; label: string; perm: string }[] = [
     { value: 'overview', label: 'Обзор', perm: 'users.read' }, { value: 'users', label: 'Юзеры', perm: 'users.read' },
+    { value: 'managed', label: 'Управление', perm: 'managed.trade' },
     { value: 'trading', label: 'Торговля', perm: 'trading.read' }, { value: 'education', label: 'Курсы', perm: 'education.edit' },
     { value: 'system', label: 'Система', perm: 'system.read' }, { value: 'audit', label: 'Журнал', perm: 'audit.read' },
   ]
@@ -397,6 +501,7 @@ export default function AdminPage() {
       <div className="overflow-x-auto"><div className="min-w-[520px]"><Segmented value={tab} onChange={setTab} options={visible.map((t) => ({ value: t.value, label: t.label }))} /></div></div>
       {tab === 'overview' && <Overview />}
       {tab === 'users' && <Users perms={perms} />}
+      {tab === 'managed' && <Managed />}
       {tab === 'trading' && <Trading perms={perms} />}
       {tab === 'education' && <EducationAdmin />}
       {tab === 'system' && <System />}

@@ -29,7 +29,7 @@ HELP = """<b>Админ-команды</b>
 /block &lt;id&gt; &lt;причина&gt; · /unblock &lt;id&gt; &lt;причина&gt;
 /kill on|off &lt;причина&gt; — глобальный стоп торговли
 /userkill &lt;id&gt; on|off &lt;причина&gt; — личный стоп пользователя
-/trading — статус AUTO TRADE, REAL, Signal Mode
+/trading — статус REAL и сигналов
 /health — состояние API, БД, брокера, worker
 /errors — последние сессии, остановленные из-за ошибок
 /panel — открыть админ-панель"""

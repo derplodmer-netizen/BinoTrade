@@ -1,6 +1,7 @@
 """/auth, /users, /tokens, /referrals, /statistics, /activity"""
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -174,3 +175,25 @@ async def statistics_trades(p: Principal = Depends(member), account: Literal["de
 @router.get("/activity", tags=["activity"])
 async def activity(p: Principal = Depends(member), c=Depends(container)):
     return {"items": await activity_feed(20, with_demo=c.settings.mock_mode or c.settings.ticker_examples)}
+
+
+# ------------------------------------------------------------------ managed trading consent
+class ManagedConsentBody(BaseModel):
+    demo: bool
+    real: bool
+    max_stake: Decimal = Field(gt=0)
+
+
+@router.get("/users/me/managed", tags=["users"])
+async def get_managed(p: Principal = Depends(member)):
+    from ...services import managed as managed_svc
+    return await managed_svc.get_consent(p.user.id)
+
+
+@router.put("/users/me/managed", tags=["users"])
+async def put_managed(body: ManagedConsentBody, p: Principal = Depends(member), c=Depends(container)):
+    from ...services import managed as managed_svc
+    try:
+        return await managed_svc.set_consent(c, p.user.id, demo=body.demo, real=body.real, max_stake=body.max_stake)
+    except managed_svc.ManagedError as exc:
+        raise ApiError(exc.code, exc.message, exc.status) from exc

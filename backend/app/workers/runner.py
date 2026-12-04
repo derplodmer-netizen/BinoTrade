@@ -18,6 +18,7 @@ from sqlalchemy import select, text
 from ..core.db import engine as db_engine
 from ..core.db import session_scope
 from ..models import SystemSetting, TradeSession, User, UserSettings, utcnow
+from ..services import managed as managed_svc
 from ..services import signals as signal_svc
 from ..services.misc import notify
 from ..services.sessions import report_text
@@ -86,7 +87,9 @@ class Runner:
         eng = build_engine(self.c)
         eng.on_session_end = self.session_ended
         eng.on_signal_done = self.signal_done
+        eng.on_managed_done = managed_svc.on_done
         loops = [self._every(2, eng.pick_up, "pick_up"), self._every(1, eng.process_signal_orders, "signals"),
+                 self._every(1, eng.process_managed_orders, "managed"),
                  self._every(30, eng.reconcile_round, "reconcile"), self._every(5, signal_svc.expire_old, "expire"),
                  self._every(10, self.heartbeat, "heartbeat"), self._every(30, self.sync_catalog, "catalog_sync")]
         if self.bots is not None:

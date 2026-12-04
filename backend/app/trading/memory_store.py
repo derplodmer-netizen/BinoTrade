@@ -72,6 +72,9 @@ class MemoryTradingStore:
     async def queued_signal_orders(self):
         return [replace(o) for o in self.orders.values() if o.status == "pending" and o.signal_id]
 
+    async def queued_managed_orders(self):
+        return [replace(o) for o in self.orders.values() if o.status == "pending" and o.managed_by]
+
     async def find_order_by_signal(self, signal_id):
         for o in self.orders.values():
             if o.signal_id == signal_id:

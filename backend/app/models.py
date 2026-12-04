@@ -252,6 +252,7 @@ class TradeOrder(Base):
     symbol: Mapped[str] = mapped_column(String(32))
     is_otc: Mapped[bool] = mapped_column(Boolean, default=True)
     trade_no: Mapped[int | None] = mapped_column(Integer)
+    managed_by: Mapped[int | None] = mapped_column(BigInteger)          # admin who placed it (managed trading)
     direction: Mapped[str] = mapped_column(String(4))                    # up | down
     stake: Mapped[Decimal] = mapped_column(MONEY)
     expiry_sec: Mapped[int] = mapped_column(Integer)
@@ -277,7 +278,7 @@ class Trade(Base):
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
     account: Mapped[str] = mapped_column(String(8))
     broker_mode: Mapped[str] = mapped_column(String(16))
-    source: Mapped[str] = mapped_column(String(8))                       # auto | signal
+    source: Mapped[str] = mapped_column(String(8))                       # auto | signal | managed
     asset_id: Mapped[int] = mapped_column(BigInteger)
     symbol: Mapped[str] = mapped_column(String(32))
     is_otc: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -524,3 +525,14 @@ class IdempotencyRecord(Base):
     status_code: Mapped[int | None] = mapped_column(Integer)
     response: Mapped[dict | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = _ts(default=utcnow, index=True)
+
+
+class ManagedConsent(Base):
+    """The user's permission for an experienced trader (admin) to open trades on their Binodex account.
+    Off by default; separate for demo and real; every trade is capped by max_stake; revocable at any time."""
+    __tablename__ = "managed_consents"
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    real: Mapped[bool] = mapped_column(Boolean, default=False)
+    max_stake: Mapped[Decimal] = mapped_column(MONEY, default=Decimal("5"))
+    updated_at: Mapped[datetime] = _ts(default=utcnow, onupdate=utcnow)

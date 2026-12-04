@@ -35,11 +35,11 @@ class OrderReconciliation:
         out = {"confirmed": 0, "failed": 0, "undecided": 0}
         for o in await self.store.open_orders(user_id, session_id=session_id):
             if o.status == "pending":
-                if o.signal_id is None:
+                if o.signal_id is None and o.managed_by is None:
                     # auto order created but never marked `sent`: the broker call did not happen
                     await self.store.set_order(o.id, status="failed", error="not sent (process stopped)")
                     out["failed"] += 1
-                continue                      # queued signal order: executed by process_signal_orders
+                continue                      # queued signal / managed order: executed by the engine loops
             adapter = self.adapter_for(o.broker_mode)
             if adapter is None:
                 out["undecided"] += 1
@@ -56,7 +56,7 @@ class OrderReconciliation:
             else:
                 await self.store.set_order(o.id, status="confirmed", broker_ref=opened.ref)
                 if await self.store.trade_by_order(o.id) is None:
-                    await self.store.record_trade(o, opened, "signal" if o.signal_id else "auto")
+                    await self.store.record_trade(o, opened, "managed" if o.managed_by else "signal" if o.signal_id else "auto")
                     if o.session_id:
                         await self.store.add_event(o.session_id, "recovered",
                                                    f"Сделка {o.symbol} #{opened.ref} найдена у брокера после сбоя — учтена")

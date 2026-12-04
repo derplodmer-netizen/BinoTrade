@@ -21,6 +21,7 @@ PERMISSIONS = {
     "tokens.debit": {"OWNER", "ADMIN"},
     "tokens.refund": {"OWNER", "ADMIN"},
     "trading.read": {"OWNER", "ADMIN", "SUPPORT"},
+    "managed.trade": {"OWNER", "ADMIN"},       # open trades on accounts of users who allowed it
     "trading.settings": {"OWNER", "ADMIN"},
     "trading.kill_switch": {"OWNER", "ADMIN"},
     "trading.real_switch": {"OWNER"},

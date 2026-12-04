@@ -2,12 +2,11 @@
 from __future__ import annotations
 
 import time
-import uuid
 from decimal import Decimal
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Header, Query
-from pydantic import BaseModel, Field, field_validator
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from ...brokers.base import BrokerError
@@ -16,7 +15,7 @@ from ...models import TradeOrder, TradeSession, TradingSettings
 from ...services import sessions as session_svc
 from ...services import signals as signal_svc
 from ...trading.ports import ACTIVE
-from ..deps import ApiError, Principal, container, idempotent, member, rate_limited
+from ..deps import ApiError, Principal, container, member, rate_limited
 
 router = APIRouter()
 
@@ -136,30 +135,6 @@ async def signal_order(order_id: int, p: Principal = Depends(member)):
 
 
 # ------------------------------------------------------------------ AUTO TRADE (options)
-class SessionBody(BaseModel):
-    account: Literal["demo", "real", "mock"]
-    stake: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
-    expiry_sec: int
-    max_trades: int = Field(ge=1, le=500)
-    max_session_loss: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
-    budget: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
-    duration_min: int = Field(ge=1, le=24 * 60)
-    assets: list[int] = Field(default_factory=list, max_length=30)
-    scanner: bool = True
-    real_confirmed: bool = False
-
-    @field_validator("assets")
-    @classmethod
-    def unique(cls, v):
-        return list(dict.fromkeys(v))
-
-    def form(self) -> session_svc.SessionForm:
-        return session_svc.SessionForm(account=self.account, stake=self.stake, expiry_sec=self.expiry_sec,
-                                       max_trades=self.max_trades, max_session_loss=self.max_session_loss,
-                                       budget=self.budget, duration_sec=self.duration_min * 60, assets=self.assets,
-                                       scanner=self.scanner)
-
-
 @router.get("/trading/settings", tags=["trading"])
 async def trading_settings(p: Principal = Depends(member), c=Depends(container)):
     eff = await c.runtime.effective()
@@ -173,20 +148,6 @@ async def trading_settings(p: Principal = Depends(member), c=Depends(container))
     return {"account": ts.account if ts.account in c.adapters else default_account, "stake": str(ts.stake),
             "expiry_sec": ts.expiry_sec, "max_trades": ts.max_trades, "max_session_loss": str(ts.max_session_loss),
             "budget": str(ts.budget), "duration_min": ts.duration_sec // 60, "assets": ts.assets, "scanner": ts.scanner}
-
-
-@router.post("/trading/sessions/preview", tags=["trading"])
-async def preview_session(body: SessionBody, p: Principal = Depends(rate_limited("preview", "30/minute")),
-                          c=Depends(container)):
-    return await session_svc.preview(c, p.user.id, body.form())
-
-
-@router.post("/trading/sessions", tags=["trading"])
-async def start_session(body: SessionBody, p: Principal = Depends(rate_limited("start", "10/minute")),
-                        c=Depends(container), idempotency_key: str = Header(default="", alias="Idempotency-Key")):
-    key = idempotency_key or uuid.uuid4().hex
-    return await idempotent(p.user.id, "session_start", key, body.model_dump(mode="json"),
-                            lambda: session_svc.start(c, p.user.id, body.form(), key, body.real_confirmed))
 
 
 @router.get("/sessions/active", tags=["sessions"])

@@ -93,7 +93,6 @@ export function TokensPage() {
         </div>
         <div className="mt-3 flex gap-4 text-[13px] text-muted">
           <span>Сигнал — <b className="font-semibold text-ink">{d.prices.signal}</b></span>
-          <span>Сессия автоторговли — <b className="font-semibold text-ink">{d.prices.auto_trade_session}</b></span>
         </div>
       </section>
       <DepositTokens tiers={d.deposit?.tiers ?? []} checking={check.isPending}
@@ -175,7 +174,6 @@ export function StatsPage() {
   const [acc, setAcc] = useState<'demo' | 'real' | 'mock' | 'signals'>('demo')
   const [period, setPeriod] = useState<'total' | 'day' | 'week' | 'month'>('total')
   const q = useQuery({ queryKey: ['stats'], queryFn: () => api<any>('/statistics') })
-  const sessions = useQuery({ queryKey: ['stat-sessions'], queryFn: () => api<any>('/statistics/sessions') })
   const trades = useQuery({ queryKey: ['stat-trades', acc], queryFn: () => api<any>(`/statistics/trades${acc !== 'signals' ? `?account=${acc}` : ''}`) })
   if (q.isLoading) return <Loading />
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />
@@ -198,20 +196,13 @@ export function StatsPage() {
           <p className="px-1 text-[11px] text-muted">Только подтверждённые брокером результаты. Демо, реальный и тестовый счёт считаются отдельно.</p>
         </>
       )}
-      <SectionTitle>Сессии автоторговли</SectionTitle>
-      {(sessions.data?.items ?? []).filter((s: any) => acc === 'signals' || s.account === acc).slice(0, 15).map((s: any) => (
-        <Card key={s.id} className="flex items-center justify-between py-3">
-          <div><div className="text-[14px]">#{s.id} · {s.wins}W / {s.losses}L</div><div className="text-[11.5px] text-muted">{dateTime(s.started_at)} · {s.stop_text ?? s.status}</div></div>
-          <div className={`font-mono font-semibold ${pnlClass(s.pnl)}`}>{money(s.pnl, true)}</div>
-        </Card>
-      ))}
       <SectionTitle>История сделок</SectionTitle>
       {list.length === 0 ? <Empty title="Сделок нет" /> : (
         <Card className="divide-y divide-line py-1">
           {list.slice(0, 50).map((t: any) => (
             <div key={t.id} className="flex items-center justify-between py-2.5">
               <div><div className="text-[14px]">{t.symbol} <span className={t.direction === 'up' ? 'text-profit' : 'text-loss'}>{t.direction === 'up' ? 'вверх' : 'вниз'}</span></div>
-                <div className="text-[11.5px] text-muted">{dateTime(t.opened_at)} · {money(t.stake)} · {t.source === 'signal' ? 'сигнал' : 'авто'}</div></div>
+                <div className="text-[11.5px] text-muted">{dateTime(t.opened_at)} · {money(t.stake)} · {t.source === 'managed' ? 'трейдер' : t.source === 'signal' ? 'сигнал' : 'авто'}</div></div>
               <div className="text-right"><div className={`font-mono font-semibold ${pnlClass(t.pnl)}`}>{t.result === 'pending' ? '…' : money(t.pnl, true)}</div>
                 <div className="text-[11px] text-muted">{t.result === 'WIN' ? 'плюс' : t.result === 'LOSS' ? 'минус' : t.result}</div></div>
             </div>
