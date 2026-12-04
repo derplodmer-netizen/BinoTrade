@@ -226,8 +226,5 @@ export function SignalPanel({ assetId, expiry, enabled, cost, market }: { assetI
         </Card>
       )}
 
-      {sig && <Ticket sig={sig} now={now} receivedAt={resp?.receivedAt ?? Date.now()} onRepeat={() => request.mutate()} repeating={request.isPending} />}
-      <p className="px-1 text-center text-[11px] text-muted">Сигналы строятся по индикаторам прошлого движения и не гарантируют результат.</p>
-    </div>
-  )
+      
 }
