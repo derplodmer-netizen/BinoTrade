@@ -211,8 +211,9 @@ export function SignalPanel({ assetId, expiry, enabled, cost, market }: { assetI
     <div className="space-y-3">
       <Button full variant={busy ? 'secondary' : 'primary'} onClick={() => request.mutate()} loading={request.isPending} disabled={busy}>
         <Radar className="h-4 w-4" /> {busy ? 'Сигнал в работе' : sig ? 'Следующий сигнал' : 'Получить сигнал'}
+     <Radar className="h-4 w-4" /> {busy ? 'Сигнал в работе' : sig ? 'Следующий сигнал' : 'Получить сигнал'}
       </Button>
-      <div className="text-center text-[12px] text-muted">{cost > 0 ? `Сигнал — ${cost} ток., если сигнала нет — бесплатно` : 'Сигналы бесплатные'}</div>
+      <div className="text-center text-[12px] text-muted">{cost > 0 ? `Сигнал — ${cost} ток., если сигнала нет — бесплатно` : 'Сигнал'}</div>
 
       {resp && !sig && (
         <Card>
@@ -225,17 +226,7 @@ export function SignalPanel({ assetId, expiry, enabled, cost, market }: { assetI
           </ul>
         </Card>
       )}
-{resp && !sig && (
-        <Card>
-          <div className="text-[15px] font-bold">Сейчас уверенного сигнала нет</div>
-          <div className="mt-1 text-[13px] text-muted">Попробуй через минуту или выбери другую пару. Что видит анализ:</div>
-          <ul className="mt-2 space-y-1.5 text-[12.5px]">
-            {Object.entries(resp.reasons).slice(0, 5).map(([sym, rs]) => (
-              <li key={sym}><span className="font-semibold">{sym}:</span> <span className="text-muted">{rs[0]}</span></li>
-            ))}
-          </ul>
-        </Card>
-      )}
     </div>
   )
+}
 }
