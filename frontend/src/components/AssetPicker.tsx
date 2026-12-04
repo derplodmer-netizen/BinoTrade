@@ -30,13 +30,14 @@ export function useAssets(expiry: number) {
   })
 }
 
-export function AssetPicker({ expiry, selected, onSelect, allowScanner = true }: {
+export function AssetPicker({ expiry, selected, onSelect, allowScanner = true, market }: {
   expiry: number
   selected: number | null            // null = scanner
   onSelect: (id: number | null, asset?: Asset) => void
   allowScanner?: boolean
+  market?: 'otc' | 'official'        // opened from a home tile: the list is fixed to that market
 }) {
-  const [group, setGroup] = useState<'all' | 'otc' | 'official' | 'crypto'>('all')
+  const [group, setGroup] = useState<'all' | 'otc' | 'official' | 'crypto'>(market ?? 'all')
   const q = useAssets(expiry)
   if (q.isLoading) return <Skeleton className="h-40" />
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />
@@ -44,14 +45,14 @@ export function AssetPicker({ expiry, selected, onSelect, allowScanner = true }:
     group === 'all' ? true : group === 'otc' ? a.is_otc : group === 'official' ? !a.is_otc : a.type === 'cryptocurrency')
   return (
     <div className="space-y-2.5">
-      <div className="flex gap-1.5">
+      {!market && <div className="flex gap-1.5">
         {([['all', 'Все'], ['otc', 'OTC'], ['official', 'Биржевые'], ['crypto', 'Крипто']] as const).map(([v, l]) => (
           <button key={v} onClick={() => setGroup(v)}
             className={`h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors ${group === v ? 'bg-ink text-bg' : 'bg-card text-muted shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] hover:text-ink'}`}>
             {l}
           </button>
         ))}
-      </div>
+      </div>}
       <div className="max-h-72 divide-y divide-white/[0.05] overflow-y-auto rounded-2xl border border-white/[0.06] bg-card">
         {allowScanner && (
           <button onClick={() => onSelect(null)} className={`relative flex w-full items-center gap-3 px-4 py-3 text-left transition-colors ${selected === null ? 'bg-accent-soft' : 'hover:bg-white/[0.02]'}`}>
@@ -74,7 +75,7 @@ export function AssetPicker({ expiry, selected, onSelect, allowScanner = true }:
             {selected === a.asset_id && <span className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-accent" />}
             <span className="flex items-center gap-2">
               <span className="text-[14.5px] font-semibold">{a.symbol.replace(/ OTC$/, '')}</span>
-              {a.is_otc && <Badge className="bg-white/[0.06] text-muted">OTC</Badge>}
+              {a.is_otc && !market && <Badge className="bg-white/[0.06] text-muted">OTC</Badge>}
             </span>
             <span className="text-right">
               <span className="text-[14.5px] font-semibold tabular-nums text-profit">{a.payout !== null ? `${a.payout}%` : '—'}</span>

@@ -155,14 +155,14 @@ export function SignalStats() {
   )
 }
 
-export function SignalPanel({ assetId, expiry, enabled, cost }: { assetId: number | null; expiry: number; enabled: boolean; cost: number }) {
+export function SignalPanel({ assetId, expiry, enabled, cost, market }: { assetId: number | null; expiry: number; enabled: boolean; cost: number; market?: 'otc' | 'official' }) {
   const qc = useQueryClient()
   const showToast = useApp((s) => s.showToast)
   const [resp, setResp] = useState<SignalResp | null>(null)
   const now = useNow(250)
 
   const request = useMutation({
-    mutationFn: () => api<SignalResp>('/signals/options', { body: { asset_id: assetId, expiry_sec: expiry } }),
+    mutationFn: () => api<SignalResp>('/signals/options', { body: { asset_id: assetId, expiry_sec: expiry, market } }),
     onSuccess: (d) => { setResp(d); if (d.signal) { haptic('medium'); qc.invalidateQueries({ queryKey: ['me'] }) } },
     onError: (e) => showToast(errorText(e), 'error'),
   })
