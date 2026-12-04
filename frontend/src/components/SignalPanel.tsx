@@ -52,6 +52,27 @@ function Ring({ left, total, color, label }: { left: number; total: number; colo
   )
 }
 
+// Drawn plus / minus badge with a soft glow (instead of an emoji, which looks different on every phone).
+function ResultMark({ win }: { win: boolean }) {
+  const c = win ? '#7FB896' : '#D7766C'
+  return (
+    <div className="relative mx-auto h-16 w-16">
+      <div className="absolute inset-0 rounded-full blur-xl" style={{ background: c, opacity: 0.45 }} />
+      <svg viewBox="0 0 64 64" className="relative h-16 w-16" aria-label={win ? 'плюс' : 'минус'}>
+        <defs>
+          <linearGradient id={`rm-${win}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={win ? '#9CCDB0' : '#E5948B'} />
+            <stop offset="1" stopColor={c} />
+          </linearGradient>
+        </defs>
+        <circle cx="32" cy="32" r="27" fill={`url(#rm-${win})`} />
+        <circle cx="32" cy="32" r="27" fill="none" stroke="#fff" strokeOpacity="0.25" strokeWidth="1" />
+        <path d={win ? 'M32 20v24M20 32h24' : 'M20 32h24'} stroke="#0F1410" strokeWidth="5.5" strokeLinecap="round" />
+      </svg>
+    </div>
+  )
+}
+
 function Row({ k, v, cls = '' }: { k: string; v: string; cls?: string }) {
   return (
     <div className="flex items-center justify-between py-2.5">
@@ -102,7 +123,8 @@ function Ticket({ sig, now, receivedAt, onRepeat, repeating }: { sig: Signal; no
             ? 'bg-loss/[0.10] text-loss shadow-[inset_0_0_0_1px_rgba(215,118,108,0.45),0_0_36px_-6px_rgba(215,118,108,0.55)]'
             : 'bg-white/[0.05] text-muted shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]'}`}>
           <div className={`pointer-events-none absolute -top-10 left-1/2 h-24 w-48 -translate-x-1/2 rounded-full blur-3xl ${res === 'WIN' ? 'bg-profit/30' : res === 'LOSS' ? 'bg-loss/30' : 'bg-transparent'}`} />
-          <div className="relative text-[24px] font-bold">{res === 'WIN' ? 'Сигнал в плюс ➕' : res === 'LOSS' ? 'Сигнал в минус ➖' : 'Без изменений'}</div>
+          {res !== 'DRAW' && <ResultMark win={res === 'WIN'} />}
+          <div className="relative mt-3 text-[24px] font-bold">{res === 'WIN' ? 'Сигнал в плюс' : res === 'LOSS' ? 'Сигнал в минус' : 'Без изменений'}</div>
           <div className="relative mt-1 text-[13px] font-medium opacity-80">цена закрытия {price(sig.close_price)}</div>
           <Button full variant="secondary" className="relative mt-4" onClick={onRepeat} loading={repeating}>
             <RefreshCw className="h-4 w-4" /> Повторный анализ
