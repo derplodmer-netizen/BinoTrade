@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { BarChart3, CandlestickChart, Coins, Globe2, LineChart, UserRound, WifiOff, Zap } from 'lucide-react'
+import { BarChart3, BookOpen, LayoutGrid, Radar, UserRound, WifiOff, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
@@ -30,10 +30,10 @@ function PromptModal() {
 }
 
 const TABS = [
-  { to: '/options', label: 'Опционы', Icon: CandlestickChart },
-  { to: '/futures', label: 'Фьючерсы', Icon: LineChart },
-  { to: '/forex', label: 'Форекс', Icon: Globe2 },
-  { to: '/tokens', label: 'Токены', Icon: Coins },
+  { to: '/', label: 'Главная', Icon: LayoutGrid, end: true },
+  { to: '/signals', label: 'Сигналы', Icon: Radar },
+  { to: '/education', label: 'Обучение', Icon: BookOpen },
+  { to: '/profile', label: 'Профиль', Icon: UserRound },
 ]
 
 function Ticker() {
@@ -67,7 +67,7 @@ export function Header() {
   const icon = 'flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-card2 hover:text-ink'
   return (
     <header className="sticky top-0 z-20 flex items-center justify-between bg-bg/80 px-4 py-2.5 backdrop-blur-md">
-      <button onClick={() => nav('/options')} className="flex items-center gap-2">
+      <button onClick={() => nav('/')} className="flex items-center gap-2">
         <BrandMark size={30} />
         <span className="text-[16px] font-bold tracking-tight">{me?.app.name ?? 'BinoTrade'}</span>
         {me?.app.mode === 'mock' && <span className="rounded-full bg-muted/20 px-2 text-[10px] font-bold text-muted">Mock</span>}
@@ -78,7 +78,6 @@ export function Header() {
           <Zap className="h-3.5 w-3.5 fill-accent text-accent" /> {me?.tokens ?? '—'}
         </button>
         <button onClick={() => nav('/stats')} className={icon} aria-label="Статистика"><BarChart3 className="h-4 w-4" /></button>
-        <button onClick={() => nav('/profile')} className={icon} aria-label="Профиль"><UserRound className="h-4 w-4" /></button>
       </div>
     </header>
   )
@@ -107,10 +106,11 @@ export function Layout() {
           <Ticker />
           <nav className="grid grid-cols-4 border-t border-white/[0.06] bg-bg/92 px-2 pt-1.5 backdrop-blur-xl"
             style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 8px)' }}>
-            {TABS.map(({ to, label, Icon }) => (
+            {TABS.map(({ to, label, Icon, end }) => (
               <NavLink
                 key={to}
                 to={to}
+                end={end}
                 onClick={() => haptic('light')}
                 className={({ isActive }) => `relative flex flex-col items-center gap-1 py-1.5 text-[11px] font-semibold transition-colors
                   ${isActive ? 'text-ink' : 'text-muted hover:text-ink'}`}

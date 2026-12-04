@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import { ChevronLeft } from 'lucide-react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { AccountBar } from '../components/AccountBar'
 import { type Asset, AssetPicker } from '../components/AssetPicker'
 import { AutoTradeGuide, AutoTradePanel } from '../components/AutoTradePanel'
 import { BrokerLink } from '../components/BrokerLink'
 import { CandleChart, type CandleRow } from '../components/Chart'
-import { SignalPanel, SignalStats } from '../components/SignalPanel'
+import { SignalPanel } from '../components/SignalPanel'
 import { Badge, Card, Disabled, ErrorState, Loading, SectionTitle, Tabs } from '../components/ui'
 import { api } from '../lib/api'
 import { price } from '../lib/format'
@@ -60,7 +62,15 @@ function ExpiryGrid({ value, onChange, options, isDisabled }: {
   )
 }
 
+const MARKETS = {
+  otc: { code: 'OPTIONS', title: 'OTC рынок' },
+  official: { code: 'FIN', title: 'Официальные котировки' },
+} as const
+
 export default function OptionsPage() {
+  const params = useParams()
+  const navigate = useNavigate()
+  const market: 'otc' | 'official' = params.market === 'official' ? 'official' : 'otc'
   const me = useMe()
   const cfg = useConfig()
   const [mode, setMode] = useState<'signal' | 'auto'>('signal')
@@ -86,7 +96,24 @@ export default function OptionsPage() {
 
   return (
     <div className="space-y-3">
-      <SignalStats />
+      <div className="flex items-center gap-3 pt-1">
+        <button onClick={() => navigate('/')} aria-label="К рынкам"
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-card2 text-muted shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] hover:text-ink">
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+        <div>
+          <div className="text-[20px] font-bold leading-none tracking-[-0.01em]">{MARKETS[market].code}</div>
+          <div className="mt-1 text-[12.5px] text-muted">{MARKETS[market].title}</div>
+        </div>
+        <div className="ml-auto flex rounded-full bg-card p-[3px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]">
+          {(['otc', 'official'] as const).map((k) => (
+            <button key={k} onClick={() => { setAssetId(null); setAsset(null); navigate(`/signals/${k}`) }}
+              className={`h-7 rounded-full px-3 text-[12px] font-semibold transition-colors ${market === k ? 'bg-[#262524] text-ink' : 'text-muted'}`}>
+              {MARKETS[k].code}
+            </button>
+          ))}
+        </div>
+      </div>
       {needLink && <BrokerLink compact />}
 
       <div className="pt-3">
@@ -97,7 +124,7 @@ export default function OptionsPage() {
       {mode === 'auto' && <AutoTradeGuide />}
 
       <SectionTitle right={<span className="text-[12px] text-muted">выплата от {c.min_payout}%</span>}>Пара</SectionTitle>
-      <AssetPicker expiry={exp} selected={assetId} onSelect={(id, a) => { setAssetId(id); setAsset(a ?? null) }} />
+      <AssetPicker key={market} market={market} expiry={exp} selected={assetId} onSelect={(id, a) => { setAssetId(id); setAsset(a ?? null) }} />
       {asset && assetId !== null && <AssetChart asset={asset} />}
 
       <SectionTitle>Время сделки</SectionTitle>
@@ -106,7 +133,7 @@ export default function OptionsPage() {
 
       <SectionTitle>{mode === 'signal' ? 'Сигнал' : 'Автоторговля'}</SectionTitle>
       {mode === 'signal'
-        ? <SignalPanel assetId={assetId} expiry={exp} enabled={c.signal_mode} cost={m.app.features.signal_token_cost} />
+        ? <SignalPanel market={market} assetId={assetId} expiry={exp} enabled={c.signal_mode} cost={m.app.features.signal_token_cost} />
         : <AutoTradePanel cfg={c} assetId={assetId} expiry={exp} enabled={c.auto_trading} killSwitch={m.kill_switch} />}
     </div>
   )

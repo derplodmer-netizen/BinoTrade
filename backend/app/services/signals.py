@@ -64,7 +64,8 @@ def signal_view(s: Signal, now=None) -> dict:
             "tokens_charged": s.tokens_charged, "strategy": (s.analysis or {}).get("strategy")}
 
 
-async def request_option_signal(c, user_id: int, asset_id: int | None, expiry_sec: int) -> dict:
+async def request_option_signal(c, user_id: int, asset_id: int | None, expiry_sec: int,
+                                market: str | None = None) -> dict:
     eff = await c.runtime.effective()
     if not eff.signal_mode_enabled or eff.global_kill_switch:
         raise SignalError("feature_disabled", "Signal Mode отключён администратором", 403)
@@ -89,6 +90,10 @@ async def request_option_signal(c, user_id: int, asset_id: int | None, expiry_se
         raise SignalError("broker_unavailable", f"Каталог инструментов недоступен: {exc}", 503) from exc
     cands = filter_assets(assets, min_payout=eff.min_asset_payout, expiry_sec=expiry_sec,
                           disabled=eff.disabled_assets, only=[asset_id] if asset_id else None)
+    if market == "otc":            # the scanner stays inside the market the user opened on the home screen
+        cands = [a for a in cands if a.is_otc]
+    elif market == "official":
+        cands = [a for a in cands if not a.is_otc]
     if not cands:
         raise SignalError("no_assets", f"Нет доступных инструментов с выплатой от {eff.min_asset_payout}%", 409)
     best, reasons, errors = await AssetScanner().best(c.market, cands, expiry_sec, int(now.timestamp() * 1000))

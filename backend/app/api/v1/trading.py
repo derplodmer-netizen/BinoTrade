@@ -83,12 +83,13 @@ async def market_candles(asset_id: int, interval: Literal["5s", "1m"] = "1m",
 class SignalRequest(BaseModel):
     asset_id: int | None = None          # None = automatic scanner
     expiry_sec: int = 60
+    market: Literal["otc", "official"] | None = None   # scanner scope: OTC pairs or official quotes
 
 
 @router.post("/signals/options", tags=["signals"])
 async def request_signal(body: SignalRequest, p: Principal = Depends(rate_limited("signal", "20/minute")),
                          c=Depends(container)):
-    return await signal_svc.request_option_signal(c, p.user.id, body.asset_id, body.expiry_sec)
+    return await signal_svc.request_option_signal(c, p.user.id, body.asset_id, body.expiry_sec, body.market)
 
 
 class Decision(BaseModel):

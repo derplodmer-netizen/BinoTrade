@@ -12,6 +12,8 @@ import { initTelegram, inTelegram } from './lib/telegram'
 import { ReferralsPage, StatsPage, TokensPage } from './pages/Account'
 import AdminPage from './pages/admin/Admin'
 import { ComingSoon } from './pages/ComingSoon'
+import { CoursePage, EducationHome, LessonPage } from './pages/Education'
+import HomePage from './pages/Home'
 import OptionsPage from './pages/Options'
 import ProfilePage from './pages/Profile'
 
@@ -39,8 +41,13 @@ const router = createHashRouter([
     path: '/',
     element: <Layout />,
     children: [
-      { index: true, element: <Navigate to="/options" replace /> },
-      { path: 'options', element: <OptionsPage /> },
+      { index: true, element: <HomePage /> },
+      { path: 'signals', element: <Navigate to="/signals/otc" replace /> },
+      { path: 'signals/:market', element: <OptionsPage /> },
+      { path: 'options', element: <Navigate to="/signals/otc" replace /> },
+      { path: 'education', element: <EducationHome /> },
+      { path: 'education/course/:id', element: <CoursePage /> },
+      { path: 'education/lesson/:id', element: <LessonPage /> },
       { path: 'futures', element: <ComingSoon market="futures" /> },
       { path: 'forex', element: <ComingSoon market="forex" /> },
       { path: 'profile', element: <ProfilePage /> },
@@ -48,7 +55,7 @@ const router = createHashRouter([
       { path: 'stats', element: <StatsPage /> },
       { path: 'referrals', element: <ReferralsPage /> },
       { path: 'admin', element: <AdminPage /> },
-      { path: '*', element: <Navigate to="/options" replace /> },
+      { path: '*', element: <Navigate to="/" replace /> },
     ],
   },
 ])
