@@ -109,7 +109,7 @@ async def request_option_signal(c, user_id: int, asset_id: int | None, expiry_se
     sig, a = best.signal, best.asset
     from datetime import datetime, timezone
     quote_ts = datetime.fromtimestamp(sig.quote_ts_ms / 1000, timezone.utc)
-    link = await trade_link(c, {"symbol": a.symbol, "is_otc": a.is_otc, "expiry_sec": expiry_sec}, None, None)
+    link = platform_trade_link(c, a.symbol, a.is_otc, expiry_sec)
     row = Signal(id=signal_id, market="options", tokens_charged=cost, user_id=user_id, broker=c.market.name, asset_id=a.asset_id,
                  symbol=a.symbol, is_otc=a.is_otc, direction=sig.direction, timeframe=sig.timeframe,
                  expiry_sec=expiry_sec, price=Decimal(str(sig.price)), payout=a.payout, risk=sig.risk,
@@ -185,6 +185,16 @@ async def decide(c, user_id: int, signal_id: str, action: str, *, stake: Decimal
     await add_activity("signal_accept", f"{{who}} принял сигнал {view['symbol']}", user_id=user_id,
                        is_demo=c.settings.mock_mode)
     return {"signal": view, "order_id": order_id, "manual_link": manual}
+
+
+def platform_trade_link(c, symbol: str, is_otc: bool, expiry_sec: int) -> str | None:
+    """The pair opened on the Binodex platform itself (not the referral page): signed-in users land in the app
+    with the pair and expiry set and confirm the trade there."""
+    if c.settings.mock_mode:
+        return None
+    from ..brokers.binodex.partner_api import trade_link as build
+    base = (c.settings.binodex_platform_url or "https://binodex.app").rstrip("/") + "/"
+    return build(base, symbol=symbol, is_otc=is_otc, expiry_sec=expiry_sec, account=None)
 
 
 async def trade_link(c, view: dict, stake: Decimal | None, account: str | None) -> str | None:

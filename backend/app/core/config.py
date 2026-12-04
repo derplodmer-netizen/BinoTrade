@@ -82,6 +82,9 @@ class Settings(BaseSettings):
     # Tokens per deposit by its amount: "min_usd:tokens,..." ascending; below the first step nothing is credited.
     deposit_token_tiers: str = "50:20,100:60,200:140,400:320,750:720,1000:1200,2500:3500,5000:10000,10000:25000"
     deposit_popular_tier: int = 400              # the step marked "Популярный" on the Tokens tab
+    # Welcome bonus: a deposit from this amount up to the first tier earns it once per Binodex account
+    deposit_welcome_min_usd: int = 10
+    deposit_welcome_tokens: int = 10
     deposit_tokens_per_usd: int = 1              # plus this many tokens per whole USD deposited; 0 = off
 
     # --- Binodex (names from KAIRO VISION PRODUCTION) ---

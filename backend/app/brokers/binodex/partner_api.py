@@ -60,13 +60,19 @@ class RefLink:
 
 
 def trade_link(base_url: str, *, symbol: str, is_otc: bool, expiry_sec: int | None = None,
-               amount: float | None = None, account: str = "demo") -> str:
+               amount: float | None = None, account: str | None = "demo") -> str:
     """Partner API doc, "Trade link": ?pair=EUR_USD-OTC&expiry=60&amount=50&account=demo.
     Opens the platform with the trade prepared; the user still confirms it there."""
-    if account not in ("demo", "real"):
-        raise ValueError("account must be demo or real")
-    pair = symbol.replace("/", "_") + ("-OTC" if is_otc else "")
-    params: dict[str, Any] = {"pair": pair, "account": account}
+    if account not in ("demo", "real", None):
+        raise ValueError("account must be demo, real or None")
+    base_symbol = symbol.strip()
+    for suffix in (" OTC", "-OTC", "_OTC"):
+        if base_symbol.upper().endswith(suffix):
+            base_symbol = base_symbol[: -len(suffix)]
+    pair = base_symbol.replace("/", "_") + ("-OTC" if is_otc else "")
+    params: dict[str, Any] = {"pair": pair}
+    if account is not None:          # without it the platform keeps the trader's own account choice
+        params["account"] = account
     if expiry_sec is not None:
         params["expiry"] = max(30, min(3600, int(expiry_sec)))     # the platform clamps to 30 s .. 1 h
     if amount is not None and amount > 0:

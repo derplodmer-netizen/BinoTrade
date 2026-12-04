@@ -16,7 +16,7 @@ const KIND: Record<string, string> = {
 // How deposits turn into tokens: the same formula the server applies (services/misc.deposit_tokens).
 // Deposits are made on the Binodex site; the server reads the account's payments summary and credits tokens for
 // every deposit made after linking, by its amount (DEPOSIT_TOKEN_TIERS).
-type Tier = { min: number; max: number | null; tokens: number; popular: boolean }
+type Tier = { min: number; max: number | null; tokens: number; popular: boolean; welcome?: boolean }
 const n = (v: number) => v.toLocaleString('ru-RU')
 
 function TierRow({ t }: { t: Tier }) {
@@ -32,6 +32,7 @@ function TierRow({ t }: { t: Tier }) {
           </span>
         )}
         <div className="text-[15.5px] font-semibold tabular-nums">{range} <span className="font-normal text-muted">депозит</span></div>
+        {t.welcome && <div className="mt-0.5 text-[12px] text-accent">приветственный бонус, один раз</div>}
       </div>
       <div className="flex items-center gap-1.5 text-[16.5px] font-bold tabular-nums">
         <Zap className="h-4 w-4 fill-accent text-accent" /> {n(t.tokens)}
@@ -49,7 +50,7 @@ function DepositTokens({ tiers, onDeposit, onCheck, checking }: { tiers: Tier[];
       </div>
       {tiers.length === 0 ? <Notice>Сейчас токены за депозит не начисляются.</Notice> : tiers.map((t) => <TierRow key={t.min} t={t} />)}
       <p className="px-1 text-[12px] leading-relaxed text-muted">
-        Токены начисляются за каждый депозит отдельно, по его сумме, один раз — за пополнения, сделанные после подключения аккаунта к BinoTrade. Депозит меньше ${tiers[0]?.min ?? 50} токенов не даёт.
+        Токены начисляются за каждый депозит отдельно, по его сумме, один раз — за пополнения, сделанные после подключения аккаунта к BinoTrade. Депозит меньше ${tiers[0]?.min ?? 10} токенов не даёт.
       </p>
       <div className="grid grid-cols-2 gap-2">
         <Button onClick={onDeposit}><ArrowDownToLine className="h-4 w-4" /> Пополнить</Button>

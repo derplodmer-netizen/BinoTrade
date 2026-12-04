@@ -89,6 +89,12 @@ def build_container(settings: Settings) -> Container:
         for n, amount in deposits:
             # tier by the deposit amount; the flat admin bonus only when Binodex gave no amounts
             tokens = tokens_for_deposit(amount, tiers) if amount is not None else eff.deposit_bonus_tokens
+            if tokens == 0 and amount is not None and amount >= settings.deposit_welcome_min_usd:
+                # below the first tier: the one-time welcome bonus instead
+                res = await c.tokens.deposit_welcome(user_id, external_user_id, settings.deposit_welcome_tokens)
+                if res is not None and res.applied:
+                    log.info("welcome deposit bonus: user=%s amount=%s +%s", user_id, amount, settings.deposit_welcome_tokens)
+                continue
             res = await c.tokens.deposit_bonus_nth(user_id, external_user_id, n, tokens)
             if res is not None and res.applied:
                 log.info("deposit bonus: user=%s deposit #%s amount=%s +%s tokens", user_id, n, amount, tokens)

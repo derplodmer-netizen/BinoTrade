@@ -1,7 +1,7 @@
 // Signal Mode = signal only: direction, entry window and close time. The user opens the trade on Binodex by hand;
 // after the close the server grades the signal on the broker's own candles (WIN / LOSS / DRAW).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDownRight, ArrowUpRight, ChevronDown, ExternalLink, Radar } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, ChevronDown, ExternalLink, Radar, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, errorText } from '../lib/api'
 import { expiryLabel, price, RISK_LABEL } from '../lib/format'
@@ -16,7 +16,19 @@ type Signal = {
   created_at: string; enter_by: string; close_at: string; result: 'WIN' | 'LOSS' | 'DRAW' | null
   close_price: number | null; link: string | null
 }
-type SignalResp = { signal: Signal | null; reasons: Record<string, string[]> }
+type SignalResp = { signal: Signal | null; reasons: Record<string, string[]>; receivedAt?: number }
+
+// The countdown runs on the phone's own clock from the moment the signal arrived: a phone clock that is a few
+// seconds off (or a slow network) must not eat the entry window.
+function timeline(sig: Signal, receivedAt: number) {
+  const t0 = new Date(sig.created_at).getTime()
+  return {
+    start: receivedAt,
+    enterBy: receivedAt + (new Date(sig.enter_by).getTime() - t0),
+    closeAt: receivedAt + (new Date(sig.close_at).getTime() - t0),
+  }
+}
+const localHms = (ms: number) => new Date(ms).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
 const hms = (iso: string) => new Date(iso).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
@@ -49,12 +61,10 @@ function Row({ k, v, cls = '' }: { k: string; v: string; cls?: string }) {
   )
 }
 
-function Ticket({ sig, now }: { sig: Signal; now: number }) {
+function Ticket({ sig, now, receivedAt, onRepeat, repeating }: { sig: Signal; now: number; receivedAt: number; onRepeat: () => void; repeating: boolean }) {
   const [open, setOpen] = useState(false)
   const up = sig.direction === 'up'
-  const t0 = new Date(sig.created_at).getTime()
-  const enterBy = new Date(sig.enter_by).getTime()
-  const closeAt = new Date(sig.close_at).getTime()
+  const { start: t0, enterBy, closeAt } = timeline(sig, receivedAt)
   const phase = sig.result ? 'done' : now < enterBy ? 'entry' : now < closeAt ? 'running' : 'grading'
   const ring = phase === 'entry'
     ? <Ring left={Math.ceil((enterBy - now) / 1000)} total={Math.round((enterBy - t0) / 1000)} color="#C9A86A" label="успей войти" />
@@ -86,17 +96,25 @@ function Ticket({ sig, now }: { sig: Signal; now: number }) {
       </div>
 
       {res && (
-        <div className={`rounded-xl px-4 py-3 text-center ${res === 'WIN' ? 'bg-profit/12 text-profit' : res === 'LOSS' ? 'bg-loss/12 text-loss' : 'bg-white/[0.05] text-muted'}`}>
-          <div className="text-[20px] font-bold">{res === 'WIN' ? 'Сигнал зашёл' : res === 'LOSS' ? 'Сигнал не зашёл' : 'Цена не изменилась'}</div>
-          <div className="mt-0.5 text-[12.5px] font-semibold opacity-80">цена закрытия {price(sig.close_price)}</div>
+        <div className={`relative overflow-hidden rounded-2xl px-4 pb-4 pt-5 text-center ${res === 'WIN'
+          ? 'bg-profit/[0.10] text-profit shadow-[inset_0_0_0_1px_rgba(127,184,150,0.45),0_0_36px_-6px_rgba(127,184,150,0.55)]'
+          : res === 'LOSS'
+            ? 'bg-loss/[0.10] text-loss shadow-[inset_0_0_0_1px_rgba(215,118,108,0.45),0_0_36px_-6px_rgba(215,118,108,0.55)]'
+            : 'bg-white/[0.05] text-muted shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]'}`}>
+          <div className={`pointer-events-none absolute -top-10 left-1/2 h-24 w-48 -translate-x-1/2 rounded-full blur-3xl ${res === 'WIN' ? 'bg-profit/30' : res === 'LOSS' ? 'bg-loss/30' : 'bg-transparent'}`} />
+          <div className="relative text-[24px] font-bold">{res === 'WIN' ? 'Сигнал в плюс ➕' : res === 'LOSS' ? 'Сигнал в минус ➖' : 'Без изменений'}</div>
+          <div className="relative mt-1 text-[13px] font-medium opacity-80">цена закрытия {price(sig.close_price)}</div>
+          <Button full variant="secondary" className="relative mt-4" onClick={onRepeat} loading={repeating}>
+            <RefreshCw className="h-4 w-4" /> Повторный анализ
+          </Button>
         </div>
       )}
       {phase === 'grading' && <Notice>Сделка закрылась, сверяем цену закрытия по котировкам Binodex…</Notice>}
 
       <div className="divide-y divide-white/[0.06] border-y border-white/[0.06]">
         <Row k="Цена входа" v={price(sig.price)} />
-        <Row k="Войти до" v={hms(sig.enter_by)} cls={phase === 'entry' ? 'text-accent' : ''} />
-        <Row k="Закрытие" v={hms(sig.close_at)} />
+        <Row k="Войти до" v={localHms(enterBy)} cls={phase === 'entry' ? 'text-accent' : ''} />
+        <Row k="Закрытие" v={localHms(closeAt)} />
         <Row k="Выплата" v={sig.payout !== null ? `${sig.payout}%` : '—'} cls="text-profit" />
       </div>
 
@@ -163,11 +181,11 @@ export function SignalPanel({ assetId, expiry, enabled, cost, market }: { assetI
 
   const request = useMutation({
     mutationFn: () => api<SignalResp>('/signals/options', { body: { asset_id: assetId, expiry_sec: expiry, market } }),
-    onSuccess: (d) => { setResp(d); if (d.signal) { haptic('medium'); qc.invalidateQueries({ queryKey: ['me'] }) } },
+    onSuccess: (d) => { setResp({ ...d, receivedAt: Date.now() }); if (d.signal) { haptic('medium'); qc.invalidateQueries({ queryKey: ['me'] }) } },
     onError: (e) => showToast(errorText(e), 'error'),
   })
   const sig = resp?.signal ?? null
-  const closeAt = sig ? new Date(sig.close_at).getTime() : 0
+  const closeAt = sig ? timeline(sig, resp?.receivedAt ?? Date.now()).closeAt : 0
   const waitingResult = Boolean(sig && !sig.result && now >= closeAt)
 
   // after the close, ask the server for the graded result until it arrives
@@ -208,7 +226,7 @@ export function SignalPanel({ assetId, expiry, enabled, cost, market }: { assetI
         </Card>
       )}
 
-      {sig && <Ticket sig={sig} now={now} />}
+      {sig && <Ticket sig={sig} now={now} receivedAt={resp?.receivedAt ?? Date.now()} onRepeat={() => request.mutate()} repeating={request.isPending} />}
       <p className="px-1 text-center text-[11px] text-muted">Сигналы строятся по индикаторам прошлого движения и не гарантируют результат.</p>
     </div>
   )

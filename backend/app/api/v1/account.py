@@ -23,7 +23,11 @@ router = APIRouter()
 def deposit_tiers_view(settings) -> list[dict]:
     from ...tokens.service import parse_tiers
     tiers = parse_tiers(settings.deposit_token_tiers)
-    return [{"min": lo, "max": (tiers[i + 1][0] - 1) if i + 1 < len(tiers) else None, "tokens": t,
+    welcome = []
+    if settings.deposit_welcome_tokens > 0 and tiers and settings.deposit_welcome_min_usd < tiers[0][0]:
+        welcome = [{"min": settings.deposit_welcome_min_usd, "max": tiers[0][0] - 1,
+                    "tokens": settings.deposit_welcome_tokens, "popular": False, "welcome": True}]
+    return welcome + [{"min": lo, "max": (tiers[i + 1][0] - 1) if i + 1 < len(tiers) else None, "tokens": t,
              "popular": lo == settings.deposit_popular_tier} for i, (lo, t) in enumerate(tiers)]
 
 

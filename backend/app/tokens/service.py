@@ -81,6 +81,13 @@ class TokenService:
         return await self.store.apply(user_id, amount, "deposit", f"deposit:binodex:n:{external_user_id}:{n}",
                                       reason=f"Bonus for deposit #{n}", ref_type="deposit_n", ref_id=f"{external_user_id}:{n}")
 
+    async def deposit_welcome(self, user_id: int, external_user_id: int, amount: int) -> LedgerResult | None:
+        """Welcome bonus for a small first deposit: once per Binodex account, whatever the deposit number."""
+        if amount <= 0:
+            return None
+        return await self.store.apply(user_id, amount, "deposit", f"deposit:binodex:welcome:{external_user_id}",
+                                      reason="Welcome deposit bonus", ref_type="deposit_welcome", ref_id=str(external_user_id))
+
     async def promo(self, user_id: int, campaign: str, amount: int) -> LedgerResult:
         return await self.store.apply(user_id, _positive(amount), "promo", f"promo:{campaign}:{user_id}",
                                       reason=f"Promo {campaign}", ref_type="promo", ref_id=campaign)
