@@ -275,3 +275,18 @@ def test_ticker_name_mask():
     assert mask_name("Ян") == "Я***"
     assert mask_name("@ivan_petrov_long") == "I*******"
     assert mask_name(None) == "Трейдер" and mask_name("  ") == "Трейдер"
+
+
+def test_welcome_bonus_once_per_account():
+    svc = TokenService(MemoryTokenStore())
+    assert run(svc.deposit_welcome(1, 777, 10)).applied
+    assert not run(svc.deposit_welcome(1, 777, 10)).applied
+    assert run(svc.balance(1)) == 10
+
+
+def test_platform_trade_link_pair_format():
+    import pytest
+    pytest.importorskip("httpx")
+    from app.brokers.binodex.partner_api import trade_link
+    link = trade_link("https://binodex.app/", symbol="EUR/USD OTC", is_otc=True, expiry_sec=15, account=None)
+    assert link == "https://binodex.app/?pair=EUR_USD-OTC&expiry=30"

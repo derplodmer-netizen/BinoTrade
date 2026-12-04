@@ -1,8 +1,6 @@
-import { useQuery } from '@tanstack/react-query'
 import { BarChart3, BookOpen, LayoutGrid, Radar, UserRound, WifiOff, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { api } from '../lib/api'
 import { useMe, useOnline } from '../lib/hooks'
 import { haptic } from '../lib/telegram'
 import { useApp } from '../store/app'
@@ -36,29 +34,6 @@ const TABS = [
   { to: '/profile', label: 'Профиль', Icon: UserRound },
 ]
 
-function Ticker() {
-  const { data } = useQuery({
-    queryKey: ['activity'],
-    queryFn: () => api<{ items: { id: number; text: string; is_demo: boolean }[] }>('/activity'),
-    refetchInterval: 30_000,
-  })
-  const items = data?.items ?? []
-  if (!items.length) return null
-  const line = [...items, ...items]
-  return (
-    <div className="overflow-hidden border-t border-white/[0.04] bg-bg/92 py-1.5 backdrop-blur-xl">
-      <div className="ticker flex w-max gap-8 whitespace-nowrap px-4 text-[12px] font-medium text-muted">
-        {line.map((e, i) => (
-          <span key={`${e.id}-${i}`} className="flex items-center gap-2">
-            {e.is_demo && <span className="rounded-md bg-white/[0.06] px-1.5 text-[10px] font-semibold text-muted">Пример</span>}
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-            {e.text}
-          </span>
-        ))}
-      </div>
-    </div>
-  )
-}
 
 export function Header() {
   const { data: me } = useMe()
@@ -103,7 +78,6 @@ export function Layout() {
       </main>
       {!locked && (
         <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[720px]">
-          <Ticker />
           <nav className="grid grid-cols-4 border-t border-white/[0.06] bg-bg/92 px-2 pt-1.5 backdrop-blur-xl"
             style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 8px)' }}>
             {TABS.map(({ to, label, Icon, end }) => (
