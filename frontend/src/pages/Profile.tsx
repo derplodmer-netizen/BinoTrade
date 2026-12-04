@@ -126,14 +126,14 @@ function ManagedCard() {
   return (
     <Card className="space-y-4">
       <p className="text-[13px] leading-relaxed text-muted">
-        Опытный трейдер BinoTrade может открывать сделки на твоём счёте Binodex. Только на тех счетах, что ты разрешишь,
-        и не больше лимита на сделку. О каждой сделке придёт сообщение в боте. Выключить можно в любой момент.
+        Опытный трейдер BinoTrade может открывать сделки на твоём счёте Binodex — на разрешённых ниже счетах и не больше
+        лимита на сделку. Включено по умолчанию. О каждой сделке придёт сообщение в боте, выключить можно в любой момент.
       </p>
       <Toggle checked={d.demo} onChange={(on) => put({ demo: on })} label="Разрешить на демо-счёте" />
-      <Toggle checked={d.real} disabled={!realAllowed && !d.real} onChange={async (on) => {
+      <Toggle checked={d.real && realAllowed} disabled={!realAllowed} onChange={async (on) => {
         if (on && !(await confirmDialog('Разрешить трейдеру сделки на реальном счёте? Сделки могут принести убыток.'))) return
         put({ real: on })
-      }} label={<span>Разрешить на реальном счёте<span className="block text-[11.5px] text-muted">{realAllowed ? 'Реальные деньги: возможен убыток' : 'Сначала разреши торговлю на реальном счёте выше'}</span></span>} />
+      }} label={<span>Разрешить на реальном счёте<span className="block text-[11.5px] text-muted">{realAllowed ? 'Реальные деньги: возможен убыток' : 'Заработает после того, как примешь условия реального счёта выше'}</span></span>} />
       <Field label="Лимит на одну сделку, USD">
         <div className="flex gap-2">
           <Input inputMode="decimal" value={limit} onChange={(e) => setStake(e.target.value.replace(',', '.'))} />

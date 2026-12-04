@@ -29,16 +29,23 @@ class ManagedError(Exception):
         self.code, self.message, self.status = code, message, status
 
 
-def consent_view(m: ManagedConsent | None) -> dict:
+def defaults(settings) -> ManagedConsent:
+    """What a user who never touched the switches has (MANAGED_DEFAULT_ON)."""
+    on = bool(settings.managed_default_on)
+    return ManagedConsent(demo=on, real=on, max_stake=settings.managed_default_max_stake)
+
+
+def consent_view(m: ManagedConsent | None, settings=None) -> dict:
     if m is None:
-        return {"demo": False, "real": False, "max_stake": "5", "updated_at": None}
+        d = defaults(settings) if settings is not None else ManagedConsent(demo=False, real=False, max_stake=Decimal("5"))
+        return {"demo": d.demo, "real": d.real, "max_stake": str(d.max_stake), "updated_at": None, "default": True}
     return {"demo": m.demo, "real": m.real, "max_stake": str(m.max_stake),
             "updated_at": m.updated_at.isoformat() if m.updated_at else None}
 
 
-async def get_consent(user_id: int) -> dict:
+async def get_consent(c, user_id: int) -> dict:
     async with session_scope() as s:
-        return consent_view(await s.get(ManagedConsent, user_id))
+        return consent_view(await s.get(ManagedConsent, user_id), c.settings)
 
 
 async def real_allowed(c, user_id: int) -> bool:
@@ -55,7 +62,7 @@ async def set_consent(c, user_id: int, *, demo: bool, real: bool, max_stake: Dec
         raise ManagedError("real_not_allowed", "Сначала разреши торговлю на реальном счёте в профиле", 409)
     async with session_scope() as s:
         m = await s.get(ManagedConsent, user_id, with_for_update=True)
-        before = consent_view(m)
+        before = consent_view(m, c.settings)
         if m is None:
             m = ManagedConsent(user_id=user_id)
             s.add(m)
@@ -69,13 +76,18 @@ async def set_consent(c, user_id: int, *, demo: bool, real: bool, max_stake: Dec
 
 async def consenting_users(c) -> list[dict]:
     """Users who allowed managed trading, with their balances on the allowed accounts."""
+    # users with an explicit choice, plus (when defaults are on) every linked user who never changed it
+    allowed = (ManagedConsent.demo.is_(True)) | (ManagedConsent.real.is_(True))
+    if c.settings.managed_default_on:
+        allowed = allowed | ManagedConsent.user_id.is_(None)
     async with session_scope() as s:
         rows = (await s.execute(
             select(ManagedConsent, User, BrokerAccount)
-            .join(User, User.id == ManagedConsent.user_id)
-            .outerjoin(BrokerAccount, BrokerAccount.user_id == ManagedConsent.user_id)
-            .where((ManagedConsent.demo.is_(True)) | (ManagedConsent.real.is_(True)))
-            .order_by(ManagedConsent.updated_at.desc()).limit(200))).all()
+            .select_from(User)
+            .join(BrokerAccount, BrokerAccount.user_id == User.id)
+            .outerjoin(ManagedConsent, ManagedConsent.user_id == User.id)
+            .where(allowed)
+            .order_by(User.id.desc()).limit(200))).all()
 
     async def balance(uid: int, account: str):
         adapter = c.adapters.get(account)
@@ -88,12 +100,15 @@ async def consenting_users(c) -> list[dict]:
 
     out = []
     for m, u, acc in rows:
-        accounts = [a for a, ok in (("demo", m.demo), ("real", m.real)) if ok]
+        m = m or defaults(c.settings)
+        accounts = [a for a, ok in (("demo", m.demo), ("real", m.real and await real_allowed(c, u.id))) if ok]
+        if not accounts:
+            continue
         bals = await asyncio.gather(*(balance(u.id, a) for a in accounts))
         out.append({
             "user_id": u.id, "name": u.first_name or u.username or str(u.id), "username": u.username,
             "linked": acc is not None and acc.status == "active", "kill_switch": u.kill_switch, "blocked": u.is_blocked,
-            "consent": consent_view(m), "balances": dict(zip(accounts, bals)),
+            "consent": consent_view(m, c.settings), "balances": dict(zip(accounts, bals)),
         })
     return out
 
@@ -109,15 +124,17 @@ async def place(c, admin_id: int, admin_role: str, *, user_id: int, account: str
     if adapter is None:
         raise ManagedError("account_unavailable", "Этот счёт сейчас недоступен", 409)
     async with session_scope() as s:
-        m = await s.get(ManagedConsent, user_id)
+        m = await s.get(ManagedConsent, user_id) or defaults(c.settings)
         u = await s.get(User, user_id)
         acc = await s.get(BrokerAccount, (user_id, "binodex"))
     if u is None:
         raise ManagedError("not_found", "Пользователь не найден", 404)
-    if m is None or not getattr(m, account if account in ("demo", "real") else "demo", False):
+    if not getattr(m, account if account in ("demo", "real") else "demo", False):
         raise ManagedError("no_consent", "Пользователь не разрешил управление этим счётом", 403)
     if acc is None or acc.status != "active":
         raise ManagedError("not_linked", "У пользователя не подключён Binodex", 409)
+    if account == "real" and not await real_allowed(c, user_id):
+        raise ManagedError("real_not_allowed", "Пользователь не принял условия торговли на реальном счёте", 409)
     if stake > m.max_stake:
         raise ManagedError("over_limit", f"Лимит пользователя на сделку — {m.max_stake} USD", 409)
     if stake < eff.min_stake or stake > eff.max_stake:

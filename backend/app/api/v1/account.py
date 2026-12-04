@@ -185,9 +185,9 @@ class ManagedConsentBody(BaseModel):
 
 
 @router.get("/users/me/managed", tags=["users"])
-async def get_managed(p: Principal = Depends(member)):
+async def get_managed(p: Principal = Depends(member), c=Depends(container)):
     from ...services import managed as managed_svc
-    return await managed_svc.get_consent(p.user.id)
+    return await managed_svc.get_consent(c, p.user.id)
 
 
 @router.put("/users/me/managed", tags=["users"])
