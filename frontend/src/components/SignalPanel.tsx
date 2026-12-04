@@ -225,6 +225,17 @@ export function SignalPanel({ assetId, expiry, enabled, cost, market }: { assetI
           </ul>
         </Card>
       )}
-
-      
+{resp && !sig && (
+        <Card>
+          <div className="text-[15px] font-bold">Сейчас уверенного сигнала нет</div>
+          <div className="mt-1 text-[13px] text-muted">Попробуй через минуту или выбери другую пару. Что видит анализ:</div>
+          <ul className="mt-2 space-y-1.5 text-[12.5px]">
+            {Object.entries(resp.reasons).slice(0, 5).map(([sym, rs]) => (
+              <li key={sym}><span className="font-semibold">{sym}:</span> <span className="text-muted">{rs[0]}</span></li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </div>
+  )
 }
