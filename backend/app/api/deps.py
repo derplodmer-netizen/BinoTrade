@@ -110,7 +110,9 @@ async def access_of(c, p: Principal):
     async with session_scope() as db:
         acc = await db.get(BrokerAccount, (p.user.id, "binodex"))
     return decide(required=s.access_requires_referral, mock_mode=s.mock_mode, role=p.role, linked=acc is not None,
-                  is_partner_client=acc.is_partner_client if acc else None)
+                  is_partner_client=acc.is_partner_client if acc else None,
+                  allowed_user=s.allowed_tg(p.user.id),
+                  allowed_account=s.allowed_binodex(acc.external_user_id if acc else None))
 
 
 async def member(request: Request, p: Principal = Depends(current_user)) -> Principal:
