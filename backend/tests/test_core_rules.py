@@ -290,3 +290,21 @@ def test_platform_trade_link_pair_format():
     from app.brokers.binodex.partner_api import trade_link
     link = trade_link("https://binodex.app/", symbol="EUR/USD OTC", is_otc=True, expiry_sec=15, account=None)
     assert link == "https://binodex.app/?pair=EUR_USD-OTC&expiry=30"
+
+
+def test_let_in_lists():
+    from app.core.access import decide
+    base = dict(required=True, mock_mode=False, role="USER")
+    assert decide(**base, linked=False, is_partner_client=None, allowed_user=True).granted
+    assert not decide(**base, linked=True, is_partner_client=False).granted
+    assert decide(**base, linked=True, is_partner_client=False, allowed_account=True).granted
+    assert not decide(**base, linked=False, is_partner_client=None, allowed_account=True).granted
+
+
+def test_let_in_ids_parsing():
+    import pytest
+    pytest.importorskip("pydantic_settings")
+    from app.core.config import Settings
+    s = Settings(access_allow_tg_ids="123, 456;789", access_allow_binodex_ids="5550001")
+    assert s.allowed_tg(456) and s.allowed_tg(789) and not s.allowed_tg(1)
+    assert s.allowed_binodex(5550001) and not s.allowed_binodex(None)

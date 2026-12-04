@@ -6,7 +6,9 @@ Pure decision function (tested without a database). "Registered through the link
   * the Partner API: GET /partner-api/stats/trader/{id} answers 404 for a trader who is not ours.
 The user cannot claim it; nothing from the client is trusted.
 
-Exempt: OWNER / ADMIN / SUPPORT (they must be able to manage the system) and MOCK_MODE (no broker exists).
+Exempt: OWNER / ADMIN / SUPPORT (they must be able to manage the system), MOCK_MODE (no broker exists) and the
+operator's let-in lists: ACCESS_ALLOW_TG_IDS (no Binodex link needed) and ACCESS_ALLOW_BINODEX_IDS (a linked
+account that counts as referred).
 """
 from __future__ import annotations
 
@@ -30,11 +32,12 @@ class Access:
         return REASONS[self.reason]
 
 
-def decide(*, required: bool, mock_mode: bool, role: str, linked: bool, is_partner_client: bool | None) -> Access:
-    if not required or mock_mode or role in ("OWNER", "ADMIN", "SUPPORT"):
+def decide(*, required: bool, mock_mode: bool, role: str, linked: bool, is_partner_client: bool | None,
+           allowed_user: bool = False, allowed_account: bool = False) -> Access:
+    if not required or mock_mode or role in ("OWNER", "ADMIN", "SUPPORT") or allowed_user:
         return Access(True, "ok")
     if not linked:
         return Access(False, "not_linked")
-    if is_partner_client is not True:
+    if is_partner_client is not True and not allowed_account:
         return Access(False, "not_partner")
     return Access(True, "ok")

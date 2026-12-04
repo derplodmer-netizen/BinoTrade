@@ -105,6 +105,21 @@ class Settings(BaseSettings):
     # Referral-only access: the app opens only for users registered in Binodex through this link.
     binodex_ref_link: str = ""                   # e.g. https://binodex.app?r=ABC123 (Partner API -> /ref)
     access_requires_referral: bool = True
+    # Let-in lists (comma-separated), e.g. for a blogger whose account was not created through the referral link:
+    #  ACCESS_ALLOW_TG_IDS      — these Telegram users get full access without linking Binodex at all;
+    #  ACCESS_ALLOW_BINODEX_IDS — these Binodex trader ids count as "registered through the link" once linked.
+    access_allow_tg_ids: str = ""
+    access_allow_binodex_ids: str = ""
+
+    @staticmethod
+    def _ids(raw: str) -> set[int]:
+        return {int(x) for x in (raw or "").replace(";", ",").split(",") if x.strip().isdigit()}
+
+    def allowed_tg(self, telegram_id: int) -> bool:
+        return telegram_id in self._ids(self.access_allow_tg_ids)
+
+    def allowed_binodex(self, trader_id: int | None) -> bool:
+        return trader_id is not None and trader_id in self._ids(self.access_allow_binodex_ids)
     binodex_mode: str = "demo"                   # legacy switch; only "demo" accepted, REAL uses BINODEX_REAL_TRADING
     binodex_real_trading: bool = False
     binodex_real_users: str = ""

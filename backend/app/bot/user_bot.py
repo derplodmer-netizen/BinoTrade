@@ -80,7 +80,9 @@ async def needs_registration(c, user_id: int) -> bool:
         acc = await s.get(BrokerAccount, (user_id, "binodex"))
     role = await role_of(user_id, c.settings.owner_telegram_id)
     a = decide(required=c.settings.access_requires_referral, mock_mode=c.settings.mock_mode, role=role,
-               linked=acc is not None, is_partner_client=acc.is_partner_client if acc else None)
+               linked=acc is not None, is_partner_client=acc.is_partner_client if acc else None,
+               allowed_user=c.settings.allowed_tg(user_id),
+               allowed_account=c.settings.allowed_binodex(acc.external_user_id if acc else None))
     return not a.granted
 
 
