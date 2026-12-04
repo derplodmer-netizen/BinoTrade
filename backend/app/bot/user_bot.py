@@ -61,9 +61,9 @@ def main_keyboard(c, need_registration: bool = False) -> InlineKeyboardMarkup:
 
 def welcome_text(app_name: str) -> str:
     return (f"<b>Добро пожаловать в {app_name}.</b>\n\n"
-            "Сигналы на опционы Binodex: направление, время входа и закрытия. Плюс автоторговля с лимитами риска.\n\n"
-            "Открой приложение, чтобы подключить аккаунт, изучить доступные инструменты и настроить торговый режим.\n\n"
-            "<i>Торговля связана с риском потери средств. Сигналы и автоматизация не гарантируют прибыль.</i>")
+            "Сигналы на опционы Binodex: направление, время входа и закрытия.\n\n"
+            "Открой приложение, чтобы подключить аккаунт и выбрать рынок.\n\n"
+            "<i>Торговля связана с риском потери средств. Сигналы не гарантируют прибыль.</i>")
 
 
 def registration_text(app_name: str) -> str:
@@ -109,7 +109,7 @@ def build_user_router(c) -> Router:
     @r.message(Command("help"))
     async def help_(message: Message):
         await answer_banner(message, "help", "Команды:\n/start — главное меню\n/support — связаться с поддержкой\n"
-                            "/stop — остановить все мои автоматические сессии", main_keyboard(c))
+                            "/stop — личный стоп: запретить любые сделки на моём счёте", main_keyboard(c))
 
     @r.message(Command("support"))
     async def support(message: Message):
@@ -117,16 +117,16 @@ def build_user_router(c) -> Router:
 
     @r.message(Command("stop"))
     async def stop_all(message: Message):
-        """Personal kill switch from the chat: stops every running auto-trade session of the user."""
+        """Personal stop from the chat: no trades on the user's account (including managed ones) until switched off."""
         from ..services.sessions import kill_user
         if message.from_user is None:
             return
         try:
-            n = await kill_user(message.from_user.id, True)
+            await kill_user(message.from_user.id, True)
         except Exception:
             await message.answer("Открой приложение один раз, чтобы создать профиль.")
             return
-        await answer_banner(message, "stop", f"Личный стоп включён. Остановка сессий: {n}. Выключить его можно в профиле приложения.")
+        await answer_banner(message, "stop", "Личный стоп включён: сделки на твоём счёте запрещены, в том числе от трейдера. Выключить можно в профиле приложения.")
 
     @r.callback_query(F.data == "noop")
     async def noop(cb: CallbackQuery):

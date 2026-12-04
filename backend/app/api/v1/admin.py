@@ -2,6 +2,7 @@
 (who, what, when, before, after, reason). No route can trade for a user or loosen environment limits."""
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query
@@ -517,3 +518,37 @@ async def user_positions(user_id: int, p: Principal = Depends(require("support.p
     data = await c.partner.positions(acc.external_user_id)
     await write_audit(p.user.id, p.role, "support.positions.view", target_type="user", target_id=user_id, reason=None)
     return {"positions": data, "attributed": data is not None}
+
+
+# ------------------------------------------------------------------ managed trading (experienced trader)
+class ManagedTradeBody(BaseModel):
+    user_id: int
+    account: Literal["demo", "real"]
+    asset_id: int
+    direction: Literal["up", "down"]
+    stake: Decimal = Field(gt=0)
+    expiry_sec: int
+
+
+@router.get("/admin/managed/users", tags=["admin"])
+async def managed_users(p: Principal = Depends(require("managed.trade")), c=Depends(container)):
+    from ...services import managed as managed_svc
+    return {"items": await managed_svc.consenting_users(c)}
+
+
+@router.post("/admin/managed/trade", tags=["admin"])
+async def managed_trade(body: ManagedTradeBody, p: Principal = Depends(require("managed.trade")),
+                        c=Depends(container)):
+    from ...services import managed as managed_svc
+    try:
+        return await managed_svc.place(c, p.user.id, p.role, user_id=body.user_id, account=body.account,
+                                       asset_id=body.asset_id, direction=body.direction, stake=body.stake,
+                                       expiry_sec=body.expiry_sec)
+    except managed_svc.ManagedError as exc:
+        raise ApiError(exc.code, exc.message, exc.status) from exc
+
+
+@router.get("/admin/managed/orders", tags=["admin"])
+async def managed_orders(user_id: int | None = None, p: Principal = Depends(require("managed.trade"))):
+    from ...services import managed as managed_svc
+    return {"items": await managed_svc.orders(user_id)}

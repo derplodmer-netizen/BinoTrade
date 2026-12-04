@@ -2,13 +2,11 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { ChevronLeft } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { AccountBar } from '../components/AccountBar'
 import { type Asset, AssetPicker } from '../components/AssetPicker'
-import { AutoTradeGuide, AutoTradePanel } from '../components/AutoTradePanel'
 import { BrokerLink } from '../components/BrokerLink'
 import { CandleChart, type CandleRow } from '../components/Chart'
 import { SignalPanel } from '../components/SignalPanel'
-import { Badge, Card, Disabled, ErrorState, Loading, SectionTitle, Tabs } from '../components/ui'
+import { Badge, Card, Disabled, ErrorState, Loading, SectionTitle } from '../components/ui'
 import { api } from '../lib/api'
 import { price } from '../lib/format'
 import { useConfig, useMe } from '../lib/hooks'
@@ -39,9 +37,9 @@ function AssetChart({ asset }: { asset: Asset }) {
 }
 
 // Expiry picker in the Binodex notation: S15, S30, M1 ... M15.
-const expiryCode = (sec: number) => (sec < 60 ? `S${sec}` : sec % 3600 === 0 ? `H${sec / 3600}` : sec % 60 === 0 ? `M${sec / 60}` : `S${sec}`)
+export const expiryCode = (sec: number) => (sec < 60 ? `S${sec}` : sec % 3600 === 0 ? `H${sec / 3600}` : sec % 60 === 0 ? `M${sec / 60}` : `S${sec}`)
 
-function ExpiryGrid({ value, onChange, options, isDisabled }: {
+export function ExpiryGrid({ value, onChange, options, isDisabled }: {
   value: number; onChange: (v: number) => void; options: number[]; isDisabled: (v: number) => boolean
 }) {
   return (
@@ -73,7 +71,6 @@ export default function OptionsPage() {
   const market: 'otc' | 'official' = params.market === 'official' ? 'official' : 'otc'
   const me = useMe()
   const cfg = useConfig()
-  const [mode, setMode] = useState<'signal' | 'auto'>('signal')
   const [expiry, setExpiry] = useState<number | null>(null)
   const [assetId, setAssetId] = useState<number | null>(null)
   const [asset, setAsset] = useState<Asset | null>(null)
@@ -116,12 +113,6 @@ export default function OptionsPage() {
       </div>
       {needLink && <BrokerLink compact />}
 
-      <div className="pt-3">
-        <Tabs value={mode} onChange={setMode} options={[
-          { value: 'signal', label: 'Сигналы' }, { value: 'auto', label: 'Автоторговля' }]} />
-      </div>
-      {mode === 'auto' && <AccountBar me={m} />}
-      {mode === 'auto' && <AutoTradeGuide />}
 
       <SectionTitle right={<span className="text-[12px] text-muted">выплата от {c.min_payout}%</span>}>Пара</SectionTitle>
       <AssetPicker key={market} market={market} expiry={exp} selected={assetId} onSelect={(id, a) => { setAssetId(id); setAsset(a ?? null) }} />
@@ -131,10 +122,8 @@ export default function OptionsPage() {
       <ExpiryGrid value={exp} onChange={setExpiry} options={c.expiries}
         isDisabled={(e) => (asset ? e < asset.min_expiry || e > asset.max_expiry : false)} />
 
-      <SectionTitle>{mode === 'signal' ? 'Сигнал' : 'Автоторговля'}</SectionTitle>
-      {mode === 'signal'
-        ? <SignalPanel market={market} assetId={assetId} expiry={exp} enabled={c.signal_mode} cost={m.app.features.signal_token_cost} />
-        : <AutoTradePanel cfg={c} assetId={assetId} expiry={exp} enabled={c.auto_trading} killSwitch={m.kill_switch} />}
+      <SectionTitle>Сигнал</SectionTitle>
+      <SignalPanel market={market} assetId={assetId} expiry={exp} enabled={c.signal_mode} cost={m.app.features.signal_token_cost} />
     </div>
   )
 }

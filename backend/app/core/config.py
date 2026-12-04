@@ -85,6 +85,10 @@ class Settings(BaseSettings):
     # Welcome bonus: a deposit from this amount up to the first tier earns it once per Binodex account
     deposit_welcome_min_usd: int = 10
     deposit_welcome_tokens: int = 10
+    # Managed trading for users who never changed the switch: on = an experienced trader may trade their account
+    # (demo, and real once the user accepted real-trading risks), capped by MANAGED_DEFAULT_MAX_STAKE.
+    managed_default_on: bool = True
+    managed_default_max_stake: Decimal = Decimal("5")
     deposit_tokens_per_usd: int = 1              # plus this many tokens per whole USD deposited; 0 = off
 
     # --- Binodex (names from KAIRO VISION PRODUCTION) ---

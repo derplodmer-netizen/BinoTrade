@@ -324,3 +324,39 @@ def test_frequency_limit_refuses_back_to_back_signal_trades():
     run(eng.process_signal_orders())
     assert adapter.opens == 1
     assert store.orders[2].error == "risk:too_frequent"
+
+
+# ------------------------------------------------------------------ managed orders (admin trades for a user)
+def _queue_managed(store, user_id=7, stake="10"):
+    return run(store.create_order(OrderRow(id=0, client_order_id=f"m-{user_id}-{stake}", user_id=user_id, session_id=None,
+                                           signal_id=None, account="mock", broker_mode="mock", asset_id=900001,
+                                           symbol="EUR/USD (MOCK)", is_otc=True, direction="down",
+                                           stake=Decimal(stake), expiry_sec=60, status="pending", managed_by=1)))
+
+
+def test_managed_order_is_executed_once_and_reported():
+    clock, store, adapter, eng = build()
+    seen = []
+
+    async def hook(order, status, message):
+        seen.append((order.user_id, status))
+    eng.on_managed_done = hook
+    _queue_managed(store)
+    run(eng.process_managed_orders())
+    run(eng.process_managed_orders())
+    assert adapter.opens == 1 and seen == [(7, "opened")]
+
+
+def test_pending_managed_order_survives_reconciliation():
+    clock, store, adapter, eng = build()
+    o = _queue_managed(store)
+    run(eng.reconcile_round())
+    assert run(store.get_order(o.id)).status == "pending"
+
+
+def test_personal_stop_blocks_managed_orders():
+    clock, store, adapter, eng = build()
+    store.flags[7] = (False, True)          # (blocked, personal stop)
+    _queue_managed(store)
+    run(eng.process_managed_orders())
+    assert adapter.opens == 0

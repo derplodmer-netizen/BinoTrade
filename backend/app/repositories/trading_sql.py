@@ -39,7 +39,7 @@ def _order(r: TradeOrder) -> OrderRow:
                     signal_id=r.signal_id, account=r.account, broker_mode=r.broker_mode, asset_id=r.asset_id,
                     symbol=r.symbol, is_otc=r.is_otc, direction=r.direction, stake=Decimal(r.stake),
                     expiry_sec=r.expiry_sec, status=r.status, broker_ref=r.broker_ref, error=r.error,
-                    trade_no=r.trade_no)
+                    trade_no=r.trade_no, managed_by=r.managed_by)
 
 
 def _trade(r: Trade) -> TradeRow:
@@ -119,6 +119,13 @@ class SqlTradingStore:
         async with session_scope() as s:
             rows = (await s.execute(select(TradeOrder).where(TradeOrder.status == "pending",
                                                              TradeOrder.signal_id.is_not(None))
+                                    .order_by(TradeOrder.id).limit(50))).scalars()
+            return [_order(r) for r in rows]
+
+    async def queued_managed_orders(self):
+        async with session_scope() as s:
+            rows = (await s.execute(select(TradeOrder).where(TradeOrder.status == "pending",
+                                                             TradeOrder.managed_by.is_not(None))
                                     .order_by(TradeOrder.id).limit(50))).scalars()
             return [_order(r) for r in rows]
 

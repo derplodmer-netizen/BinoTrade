@@ -3,7 +3,7 @@ import { ArrowDownToLine, ArrowUpFromLine, ChevronRight, Coins, LifeBuoy, LogOut
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BrokerLink } from '../components/BrokerLink'
-import { Button, Card, ErrorState, Field, Input, Loading, Notice, SectionTitle, Stat, Toggle } from '../components/ui'
+import { Button, Card, ErrorState, Field, Input, Loading, Notice, SectionTitle, Skeleton, Stat, Toggle } from '../components/ui'
 import { api, errorText } from '../lib/api'
 import { dateTime, money } from '../lib/format'
 import { useMe } from '../lib/hooks'
@@ -86,7 +86,7 @@ function RealTerms() {
       <div className="flex items-center gap-2 font-semibold"><ShieldAlert className="h-5 w-5 text-loss" /> Реальный счёт</div>
       {!r.accepted ? (
         <>
-          <Notice kind="danger">Автоматическая торговля на реальном счёте может привести к потере средств. Результат не гарантирован. Используйте только суммы, потерю которых готовы принять.</Notice>
+          <Notice kind="danger">Торговля на реальном счёте может привести к потере средств. Результат не гарантирован. Используйте только суммы, потерю которых готовы принять.</Notice>
           <Toggle checked={agree} onChange={setAgree} label="Я понимаю риски и принимаю условия" />
           <Button full variant="danger" disabled={!agree} loading={accept.isPending} onClick={() => accept.mutate()}>Разрешить торговлю на реальном счёте</Button>
         </>
@@ -106,6 +106,44 @@ function RealTerms() {
   )
 }
 
+// Consent for managed trading: an experienced trader may open trades on this account within the limit set here.
+function ManagedCard() {
+  const qc = useQueryClient()
+  const showToast = useApp((s) => s.showToast)
+  const q = useQuery({ queryKey: ['managed'], queryFn: () => api<{ demo: boolean; real: boolean; max_stake: string }>('/users/me/managed') })
+  const realQ = useQuery({ queryKey: ['real'], queryFn: () => api<any>('/broker/binodex/real'), retry: false })
+  const realAllowed = Boolean(realQ.data?.enabled && realQ.data?.allowed && realQ.data?.accepted)
+  const [stake, setStake] = useState<string | null>(null)
+  const save = useMutation({
+    mutationFn: (body: { demo: boolean; real: boolean; max_stake: string }) => api('/users/me/managed', { method: 'PUT', body }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['managed'] }); showToast('Сохранено', 'ok') },
+    onError: (e) => showToast(errorText(e), 'error'),
+  })
+  if (!q.data) return <Skeleton className="h-40" />
+  const d = q.data
+  const limit = stake ?? d.max_stake
+  const put = (patch: Partial<{ demo: boolean; real: boolean }>) => save.mutate({ demo: d.demo, real: d.real, max_stake: limit, ...patch })
+  return (
+    <Card className="space-y-4">
+      <p className="text-[13px] leading-relaxed text-muted">
+        Опытный трейдер BinoTrade может открывать сделки на твоём счёте Binodex — на разрешённых ниже счетах и не больше
+        лимита на сделку. Включено по умолчанию. О каждой сделке придёт сообщение в боте, выключить можно в любой момент.
+      </p>
+      <Toggle checked={d.demo} onChange={(on) => put({ demo: on })} label="Разрешить на демо-счёте" />
+      <Toggle checked={d.real && realAllowed} disabled={!realAllowed} onChange={async (on) => {
+        if (on && !(await confirmDialog('Разрешить трейдеру сделки на реальном счёте? Сделки могут принести убыток.'))) return
+        put({ real: on })
+      }} label={<span>Разрешить на реальном счёте<span className="block text-[11.5px] text-muted">{realAllowed ? 'Реальные деньги: возможен убыток' : 'Заработает после того, как примешь условия реального счёта выше'}</span></span>} />
+      <Field label="Лимит на одну сделку, USD">
+        <div className="flex gap-2">
+          <Input inputMode="decimal" value={limit} onChange={(e) => setStake(e.target.value.replace(',', '.'))} />
+          <Button variant="secondary" onClick={() => put({})} loading={save.isPending} disabled={!(Number(limit) > 0)}>Сохранить</Button>
+        </div>
+      </Field>
+    </Card>
+  )
+}
+
 export default function ProfilePage() {
   const me = useMe()
   const qc = useQueryClient()
@@ -116,8 +154,8 @@ export default function ProfilePage() {
   })
   const kill = useMutation({
     mutationFn: (on: boolean) => api<any>('/users/me/kill-switch', { body: { on } }),
-    onSuccess: (r) => { qc.invalidateQueries({ queryKey: ['me'] }); qc.invalidateQueries({ queryKey: ['active-session'] })
-      showToast(r.kill_switch ? `Личный стоп включён${r.sessions_stopping ? `, сессий останавливается: ${r.sessions_stopping}` : ''}` : 'Личный стоп выключен', 'info') },
+    onSuccess: (r) => { qc.invalidateQueries({ queryKey: ['me'] }); 
+      showToast(r.kill_switch ? 'Личный стоп включён' : 'Личный стоп выключен', 'info') },
   })
   const unlink = useMutation({
     mutationFn: () => api('/broker/binodex/unlink', { method: 'POST' }),
@@ -162,8 +200,11 @@ export default function ProfilePage() {
 
       <SectionTitle>Безопасность торговли</SectionTitle>
       <Card>
-        <Toggle checked={m.kill_switch} onChange={(on) => kill.mutate(on)} label={<span>Личный стоп торговли<span className="block text-[11.5px] text-muted">Останавливает все мои сессии автоторговли и запрещает новые</span></span>} />
+        <Toggle checked={m.kill_switch} onChange={(on) => kill.mutate(on)} label={<span>Личный стоп торговли<span className="block text-[11.5px] text-muted">Запрещает любые сделки на моём счёте, в том числе от трейдера</span></span>} />
       </Card>
+
+      <SectionTitle>Управление счётом трейдером</SectionTitle>
+      <ManagedCard />
 
       <SectionTitle>Разделы</SectionTitle>
       <Card className="divide-y divide-line py-0">

@@ -23,8 +23,8 @@ def _models():
 
 def _migration():
     out = {}
-    tree = ast.parse((ROOT / "alembic" / "versions" / "0001_initial.py").read_text())
-    for call in ast.walk(tree):
+    trees = [ast.parse(p.read_text()) for p in sorted((ROOT / "alembic" / "versions").glob("0*.py"))]
+    for call in (c for t in trees for c in ast.walk(t)):
         if isinstance(call, ast.Call) and getattr(call.func, "attr", None) == "create_table":
             cols = set()
             for a in call.args[1:]:

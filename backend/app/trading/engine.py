@@ -42,6 +42,7 @@ class TradingEngine:
         self._tasks: dict[int, asyncio.Task] = {}
         self.on_session_end: SessionEnd | None = None
         self.on_signal_done: SignalDone | None = None
+        self.on_managed_done = None                 # async (order, status, message) -> None
 
     # ------------------------------------------------------------------ sessions
     def running(self) -> list[int]:
@@ -132,6 +133,27 @@ class TradingEngine:
                 await self._signal_done(o.signal_id, res.status, res.message)
             done += 1
         return done
+
+    # ------------------------------------------------------------------ managed orders (admin trades for a user)
+    async def process_managed_orders(self) -> int:
+        done = 0
+        for o in await self.store.queued_managed_orders():
+            adapter = self.adapters.get(o.account)
+            if adapter is None:
+                await self.store.set_order(o.id, status="failed", error="account unavailable")
+                await self._managed_done(o, "failed", "Счёт недоступен")
+                continue
+            res = await self.execution.execute(adapter, o, source="managed")
+            await self._managed_done(o, res.status, res.message or "")
+            done += 1
+        return done
+
+    async def _managed_done(self, order, status: str, message: str) -> None:
+        if self.on_managed_done:
+            try:
+                await self.on_managed_done(order, status, message)
+            except Exception:
+                log.exception("managed hook failed")
 
     async def _signal_done(self, signal_id: str, status: str, message: str) -> None:
         if self.on_signal_done:

@@ -83,9 +83,10 @@ class ExecutionManager:
             broker_unresolved, connected = True, False
         ctx = RiskContext(
             now=now, account=adapter.account, source=source, stake=stake, balance=balance,
-            global_kill_switch=eff.global_kill_switch, user_kill_switch=kill and source == "auto",
+            global_kill_switch=eff.global_kill_switch, user_kill_switch=kill and source in ("auto", "managed"),
             user_blocked=blocked,
-            feature_enabled=eff.auto_trading_enabled if source == "auto" else eff.signal_mode_enabled,
+            feature_enabled=(eff.auto_trading_enabled if source == "auto" else True if source == "managed"
+                             else eff.signal_mode_enabled),
             real_enabled=eff.real_trading_enabled and await self.real_allowed(user_id),
             broker_connected=connected and adapter.supports_execution,
             unresolved_order=bool(open_orders) or broker_unresolved,
