@@ -80,7 +80,7 @@ def test_signal_generated_on_clear_uptrend():
     res = analyze_option("EUR/USD", htf, ltf, 60, NOW)
     assert isinstance(res, OptionSignal), getattr(res, "reasons", None)
     assert res.direction == "up" and res.risk in ("LOW", "MEDIUM", "HIGH")
-    assert "не гарантируют" in res.summary
+    assert "не гарантирует" in res.summary and "Технический анализ EUR/USD" in res.basis
 
 
 def test_no_signal_without_history():

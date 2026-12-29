@@ -115,7 +115,7 @@ async def signals_history(p: Principal = Depends(member), limit: int = Query(50,
 class LevelsRequest(BaseModel):
     market: Literal["futures", "forex"]
     asset_id: int | None = None
-    horizon: Literal["15m", "1h"] = "15m"
+    horizon: str | None = None          # ignored: the engine picks the setup itself
 
 
 @router.get("/markets/{market}/pairs", tags=["market"])
@@ -128,7 +128,7 @@ async def level_pairs(market: Literal["futures", "forex"], p: Principal = Depend
 
 
 @router.get("/markets/{market}/candles", tags=["market"])
-async def level_candles(market: Literal["futures", "forex"], asset_id: int, tf: Literal["1m", "5m", "15m"] = "5m",
+async def level_candles(market: Literal["futures", "forex"], asset_id: int, tf: Literal["1m", "5m", "15m", "1h"] = "5m",
                         p: Principal = Depends(member), c=Depends(container)):
     from ...services import levels as levels_svc
     pair = next((x for x in await levels_svc.pairs(c, market) if x["asset_id"] == asset_id), None)
@@ -136,14 +136,14 @@ async def level_candles(market: Literal["futures", "forex"], asset_id: int, tf: 
         raise ApiError("bad_asset", "Пара недоступна", 404)
     try:
         ks = await levels_svc.candles(c, market, pair, tf, 120)
-    except Exception as exc:
-        raise ApiError("quotes_unavailable", "Котировки недоступны", 503) from exc
+    except Exception:
+        ks = []
     return {"candles": [[k.t, k.o, k.h, k.l, k.c] for k in ks]}
 
 
 @router.post("/signals/levels", tags=["signals"])
 async def levels_signal(body: LevelsRequest, p: Principal = Depends(member), c=Depends(container)):
-    """FUTURES / FOREX signal: direction with entry, stop-loss, take-profit and a horizon."""
+    """FUTURES / FOREX signal: direction with entry, stop-loss and take-profit; runs until one of them is hit."""
     from ...services import levels as levels_svc
     try:
         return await levels_svc.request(c, p.user.id, body.market, body.asset_id, body.horizon)

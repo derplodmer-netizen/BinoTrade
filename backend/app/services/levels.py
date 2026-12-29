@@ -1,7 +1,8 @@
-"""FUTURES and FOREX signals: direction + entry, stop-loss, take-profit and a horizon (see trading/levels.py).
+"""FUTURES and FOREX signals: direction + entry, stop-loss, take-profit; the trade lives until one of them is hit
+(see trading/levels.py).
 
-Quotes: futures from Bybit linear (Binodex does not stream futures prices and points to Bybit as its own price
-source), forex from Binodex GET /broker/chart for the forex instrument's asset_id. Pair lists come from Binodex
+Quotes: futures from Bybit linear with fallbacks (brokers/bybit.py; Binodex does not stream futures prices and
+points to Bybit as its own price source), forex from Binodex GET /broker/chart for the forex instrument's asset_id. Pair lists come from Binodex
 (GET /broker/pairs/futures, /broker/pairs/forex). The user opens the position on Binodex himself; trading
 through the API needs the Binodex trading grant and the WebSocket, which this signal flow does not use.
 """
@@ -17,7 +18,7 @@ from decimal import Decimal
 from ..core.db import session_scope
 from ..models import Signal, SignalHistory, utcnow
 from ..tokens.service import InsufficientTokens
-from ..trading.levels import HORIZONS, LevelsSignal, analyze_levels, grade_levels
+from ..trading.levels import MAX_HOLD_SEC, PROFILES, LevelsSignal, analyze_levels, grade_levels
 from ..trading.signal_engine import NoSignal
 from .signals import SignalError, signal_view
 
@@ -27,8 +28,10 @@ FUTURES_MAJORS = ["BTC", "ETH", "SOL", "XRP", "BNB", "DOGE", "TON", "ADA", "AVAX
 FOREX_MAJORS = ["EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "USD/CHF", "NZD/USD", "EUR/JPY",
                 "GBP/JPY", "EUR/GBP"]
 SCAN_DEPTH = 8
-BAR_SEC = {"1m": 60, "5m": 300, "15m": 900}
+BAR_SEC = {"1m": 60, "5m": 300, "15m": 900, "1h": 3600}
 _pairs_cache: dict[str, tuple[float, list[dict]]] = {}
+_candle_cache: dict[tuple, tuple[float, list]] = {}
+CANDLE_TTL = 20
 
 
 def _bybit(c):
@@ -91,25 +94,34 @@ async def quote_usd_rate(c, pair: dict) -> float | None:
 
 
 async def candles(c, market: str, pair: dict, tf: str, limit: int = 200) -> list:
-    """Closed candles only, oldest first."""
+    """Closed candles only, oldest first. Cached for CANDLE_TTL seconds (the scan and the chart ask for the same)."""
+    key = (market, pair["asset_id"], pair["symbol"], tf, limit)
+    hit = _candle_cache.get(key)
+    if hit and time.monotonic() - hit[0] < CANDLE_TTL:
+        return hit[1]
     bar_ms = BAR_SEC[tf] * 1000
     now_ms = int(time.time() * 1000)
     if market == "futures":
         rows = await _bybit(c).candles(pair["symbol"], tf, limit)
     else:
         rows = await c.binodex_client.get_chart(pair["asset_id"], tf, now_ms - (limit + 2) * bar_ms, limit + 2)
-    return [k for k in rows if k.t + bar_ms <= now_ms]
+    out = [k for k in rows if k.t + bar_ms <= now_ms]
+    if out:
+        _candle_cache[key] = (time.monotonic(), out)
+    if len(_candle_cache) > 500:
+        _candle_cache.clear()
+    return out
 
 
-async def _analyze(c, market: str, pair: dict, horizon: str) -> LevelsSignal | NoSignal:
-    htf_tf, ltf_tf, _, _ = HORIZONS[horizon]
+async def _analyze(c, market: str, pair: dict, profile: str) -> LevelsSignal | NoSignal:
+    htf_tf, ltf_tf = PROFILES[profile]
     try:
         htf, ltf = await asyncio.gather(candles(c, market, pair, htf_tf), candles(c, market, pair, ltf_tf))
     except Exception as exc:
         log.info("levels %s %s: quotes unavailable: %s", market, pair["symbol"], type(exc).__name__)
         return NoSignal(pair["symbol"], ["Котировки недоступны"])
     max_age = 3 * BAR_SEC[ltf_tf] * 1000
-    return analyze_levels(pair["symbol"], htf, ltf, int(time.time() * 1000), horizon, max_age_ms=max_age, market=market)
+    return analyze_levels(pair["symbol"], htf, ltf, int(time.time() * 1000), profile, max_age_ms=max_age, market=market)
 
 
 def levels_view(s: Signal, now=None) -> dict:
@@ -119,16 +131,15 @@ def levels_view(s: Signal, now=None) -> dict:
              stop_loss=str(s.stop_loss) if s.stop_loss is not None else None,
              take_profit=str(s.take_profit) if s.take_profit is not None else None,
              horizon=a.get("horizon"), strength=a.get("strength"), exit_reason=a.get("exit_reason"),
-             forex=a.get("forex"), futures=a.get("futures"))
+             forex=a.get("forex"), futures=a.get("futures"), eta_min=a.get("eta_min"), profile=a.get("profile"))
     return v
 
 
-async def request(c, user_id: int, market: str, asset_id: int | None, horizon: str) -> dict:
+async def request(c, user_id: int, market: str, asset_id: int | None, horizon: str | None = None) -> dict:
+    """horizon is ignored (older clients send it): the engine picks the setup and the trade runs to TP or SL."""
     eff = await c.runtime.effective()
     if not eff.signal_mode_enabled or eff.global_kill_switch:
         raise SignalError("feature_disabled", "Сигналы отключены администратором", 403)
-    if horizon not in HORIZONS:
-        raise SignalError("bad_horizon", "Горизонт: 15m или 1h")
     all_pairs = await pairs(c, market)
     if asset_id is not None:
         pool = [p for p in all_pairs if p["asset_id"] == asset_id]
@@ -140,14 +151,18 @@ async def request(c, user_id: int, market: str, asset_id: int | None, horizon: s
         pool = [p for p in all_pairs if p["open"]][:SCAN_DEPTH]
     if not pool:
         return {"signal": None, "reasons": {"—": ["Сейчас нет открытых пар"]}}
-    results = await asyncio.gather(*(_analyze(c, market, p, horizon) for p in pool))
+    jobs = [(p, prof) for p in pool for prof in PROFILES]
+    results = await asyncio.gather(*(_analyze(c, market, p, prof) for p, prof in jobs))
     reasons: dict[str, list[str]] = {}
     best: tuple[dict, LevelsSignal] | None = None
-    for p, r in zip(pool, results):
+    for (p, _), r in zip(jobs, results):
         if isinstance(r, NoSignal):
-            reasons[p["symbol"]] = r.reasons
+            reasons.setdefault(p["symbol"], r.reasons)
         elif best is None or r.strength > best[1].strength:
             best = (p, r)
+    for p in pool:                      # a pair with a signal on one setup is not "no signal"
+        if best and p is best[0]:
+            reasons.pop(p["symbol"], None)
     if best is None:
         log.info("levels %s: no signal: %s", market, {k: v[0] for k, v in reasons.items()})
         return {"signal": None, "reasons": reasons}
@@ -160,7 +175,6 @@ async def request(c, user_id: int, market: str, asset_id: int | None, horizon: s
     except InsufficientTokens as exc:
         raise SignalError("no_tokens", f"Нужно {cost} ток. на сигнал, на балансе {exc.balance}", 402) from exc
     now = utcnow()
-    horizon_sec = HORIZONS[horizon][2]
     link = (c.settings.binodex_platform_url or "https://binodex.app").rstrip("/") + "/"
     extra = {}
     if market == "futures":
@@ -175,11 +189,12 @@ async def request(c, user_id: int, market: str, asset_id: int | None, horizon: s
                           "tp_pips": round(abs(sig.take_profit - sig.entry) / pip, 1) if pip else None}
     row = Signal(id=signal_id, market=market, user_id=user_id, broker="binodex", asset_id=pair["asset_id"],
                  symbol=sig.symbol, is_otc=False, direction=sig.direction, timeframe=sig.timeframe,
-                 expiry_sec=horizon_sec, price=Decimal(str(sig.entry)), entry=Decimal(str(sig.entry)),
+                 expiry_sec=MAX_HOLD_SEC, price=Decimal(str(sig.entry)), entry=Decimal(str(sig.entry)),
                  stop_loss=Decimal(str(round(sig.stop_loss, 8))), take_profit=Decimal(str(round(sig.take_profit, 8))),
                  risk=sig.risk, basis=sig.basis, status="ACTIVE", tokens_charged=cost,
                  analysis={"indicators": sig.indicators, "summary": sig.summary, "strategy": "trend_levels_v1",
-                           "horizon": horizon, "strength": sig.strength, "link": link, "bar_tf": HORIZONS[horizon][1],
+                           "profile": sig.profile, "eta_min": sig.eta_min, "strength": sig.strength, "link": link,
+                           "bar_tf": PROFILES[sig.profile][1],
                            **extra},
                  quote_ts=now, created_at=now, expires_at=now + timedelta(seconds=eff.signal_decision_window))
     async with session_scope() as s:
@@ -190,7 +205,7 @@ async def request(c, user_id: int, market: str, asset_id: int | None, horizon: s
 
 
 async def evaluate(c, user_id: int, signal_id: str) -> dict:
-    """Grade a futures / forex signal: first level touched, or the close at the end of the horizon."""
+    """Grade a futures / forex signal: first level touched, or the close after the safety cap."""
     now = utcnow()
     async with session_scope() as s:
         sig = await s.get(Signal, signal_id)
@@ -207,7 +222,8 @@ async def evaluate(c, user_id: int, signal_id: str) -> dict:
         end_ms = int(start.timestamp() * 1000) + (sig.expiry_sec or 0) * 1000
     pair = {"asset_id": asset_id, "symbol": symbol}
     try:
-        ks = await candles(c, market, pair, tf, 120)
+        elapsed_bars = int((time.time() * 1000 - start.timestamp() * 1000) / (BAR_SEC[tf] * 1000)) + 3
+        ks = await candles(c, market, pair, tf, max(30, min(1000, elapsed_bars)))
     except Exception as exc:
         log.info("levels grading %s: %s", signal_id, type(exc).__name__)
         return view
