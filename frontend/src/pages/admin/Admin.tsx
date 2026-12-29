@@ -1,7 +1,7 @@
 // Admin Dashboard. Access and every action are checked on the server (roles OWNER / ADMIN / SUPPORT);
 // the UI only hides what the role cannot do. Every change asks for a reason and lands in the audit log.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertOctagon, ChevronLeft, Plus, Save, Search, Trash2 } from 'lucide-react'
+import { AlertOctagon, ChevronLeft, Copy, Plus, Save, Search, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Badge, Button, Card, Empty, ErrorState, Field, Input, Loading, Notice, SectionTitle, Segmented, Stat, Toggle } from '../../components/ui'
 import { api, errorText, newIdempotencyKey } from '../../lib/api'
@@ -131,32 +131,70 @@ function UserDetail({ id, perms, onBack }: { id: number; perms: string[]; onBack
   )
 }
 
+function CopyId({ value, label }: { value: number | string; label: string }) {
+  const showToast = useApp((st) => st.showToast)
+  return (
+    <span role="button" tabIndex={0} onClick={(e) => {
+      e.stopPropagation()
+      navigator.clipboard?.writeText(String(value)).then(() => showToast(`${label} скопирован`, 'ok'), () => {})
+    }} className="inline-flex items-center gap-1 rounded-md bg-white/[0.05] px-1.5 py-0.5 font-mono text-[11.5px] text-ink/80 hover:text-ink">
+      {label} {value}<Copy className="h-3 w-3 text-muted" />
+    </span>
+  )
+}
+
 function Users({ perms }: { perms: string[] }) {
+  const showToast = useApp((st) => st.showToast)
   const [q, setQ] = useState('')
   const [search, setSearch] = useState('')
+  const [pages, setPages] = useState(1)
   const [open, setOpen] = useState<number | null>(null)
-  const list = useAdmin(['users', search], `/users${search ? `?q=${encodeURIComponent(search)}` : ''}`)
+  const list = useAdmin(['users', search, pages], `/users?limit=${50 * pages}${search ? `&q=${encodeURIComponent(search)}` : ''}`)
+  const exportCsv = useMutation({
+    mutationFn: () => api<{ rows: number }>('/admin/users/export-to-chat', { method: 'POST' }),
+    onSuccess: (r) => showToast(`Файл с ${r.rows} пользователями отправлен тебе в бот`, 'ok'),
+    onError: (e) => showToast(errorText(e), 'error'),
+  })
   if (open !== null) return <UserDetail id={open} perms={perms} onBack={() => setOpen(null)} />
+  const items: any[] = list.data?.items ?? []
+  const total: number | undefined = list.data?.total
   return (
     <div className="space-y-3">
       <div className="flex gap-2">
-        <Input placeholder="ID, @username или имя" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && setSearch(q)} />
-        <Button variant="secondary" onClick={() => setSearch(q)}><Search className="h-4 w-4" /></Button>
+        <Input placeholder="Telegram ID, Binodex ID, @username или имя" value={q} onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && (setPages(1), setSearch(q))} />
+        <Button variant="secondary" onClick={() => { setPages(1); setSearch(q) }}><Search className="h-4 w-4" /></Button>
       </div>
-      {list.isLoading ? <Loading /> : list.isError ? <ErrorState error={list.error} /> : (
+      <div className="flex items-center justify-between px-0.5">
+        <span className="text-[13px] text-muted">{total !== undefined ? `${search ? 'Найдено' : 'Всего пользователей бота'}: ${total}` : ' '}</span>
+        <button onClick={() => exportCsv.mutate()} disabled={exportCsv.isPending}
+          className="text-[13px] font-semibold text-accent disabled:opacity-40">{exportCsv.isPending ? 'Отправляю…' : 'Выгрузить в CSV'}</button>
+      </div>
+      {list.isLoading && !list.data ? <Loading /> : list.isError ? <ErrorState error={list.error} /> : (
         <Card className="divide-y divide-line py-1">
-          {list.data.items.map((u: any) => (
-            <button key={u.id} onClick={() => setOpen(u.id)} className="flex w-full items-center justify-between py-2.5 text-left">
-              <div><div className="text-[14px]">{u.first_name ?? '—'} {u.username && <span className="text-muted">@{u.username}</span>}</div>
-                <div className="text-[11.5px] text-muted">{u.id} · {dateTime(u.registered_at)}</div></div>
-              <div className="flex items-center gap-1.5">
-                {u.blocked && <Badge className="bg-loss/15 text-loss">BAN</Badge>}
-                {u.broker_linked && <Badge className="bg-profit/10 text-profit">BDX</Badge>}
-                <span className="font-mono text-[13px] text-muted">{u.tokens}</span>
+          {items.map((u: any) => (
+            <button key={u.id} onClick={() => setOpen(u.id)} className="flex w-full items-start justify-between gap-3 py-3 text-left">
+              <div className="min-w-0 space-y-1">
+                <div className="truncate text-[14.5px] font-semibold">
+                  {u.username ? <span>@{u.username}</span> : <span className="text-muted">без username</span>}
+                  {u.first_name && <span className="ml-1.5 font-normal text-muted">{u.first_name}</span>}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <CopyId label="TG" value={u.id} />
+                  {u.binodex_id ? <CopyId label="BDX" value={u.binodex_id} /> : <span className="text-[11.5px] text-muted">Binodex не подключён</span>}
+                </div>
+                <div className="text-[11.5px] text-muted">с {dateTime(u.registered_at)}{u.last_seen_at ? ` · был ${dateTime(u.last_seen_at)}` : ''}</div>
+              </div>
+              <div className="flex shrink-0 flex-col items-end gap-1.5">
+                {u.blocked && <Badge className="bg-loss/15 text-loss">бан</Badge>}
+                <span className="text-[13px] tabular-nums text-muted">{u.tokens} ток.</span>
               </div>
             </button>
           ))}
         </Card>
+      )}
+      {total !== undefined && items.length < total && (
+        <Button variant="secondary" full onClick={() => setPages(pages + 1)} loading={list.isFetching}>Показать ещё</Button>
       )}
     </div>
   )

@@ -24,6 +24,7 @@ log = logging.getLogger("bot.admin")
 
 HELP = """<b>Админ-команды</b>
 /stats — сводка
+/users — все пользователи бота файлом (CSV)
 /user &lt;id|@username&gt; — карточка пользователя
 /tokens &lt;id&gt; &lt;+N|-N&gt; &lt;причина&gt; — начислить или списать токены
 /block &lt;id&gt; &lt;причина&gt; · /unblock &lt;id&gt; &lt;причина&gt;
@@ -84,6 +85,21 @@ def build_admin_router(c) -> Router:
         await message.answer(f"<b>{c.settings.app_name}</b>\nПользователей: {users} (+{new} сегодня)\n"
                              f"Подключили Binodex: {linked}\nАктивных сессий: {active}\n"
                              f"Глобальный стоп: {'ВКЛ' if eff.global_kill_switch else 'выкл'}\nРежим: {c.mode}")
+
+    @r.message(Command("users"))
+    async def users_export(message: Message):
+        """Everyone who uses the bot as a CSV file: Telegram id, @username, name, Binodex id, dates, tokens."""
+        if not await _guard(c, message, "users.read"):
+            return
+        from aiogram.types import BufferedInputFile
+
+        from ..api.v1.admin import users_csv_bytes
+        from ..services.runtime import write_audit
+        data, n = await users_csv_bytes()
+        await message.answer_document(BufferedInputFile(data, filename=f"binotrade-users-{utcnow():%Y%m%d}.csv"),
+                                      caption=f"Пользователей: {n}")
+        await write_audit(message.from_user.id, "ADMIN", "users.export", target_type="users", after={"rows": n},
+                          via="bot")
 
     @r.message(Command("user"))
     async def user(message: Message, command: CommandObject):
