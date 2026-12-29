@@ -96,13 +96,15 @@ export default function HomePage() {
   const me = useMe()
   const assets = useQuery({ queryKey: ['assets', 60], queryFn: () => api<{ items: Asset[] }>('/market/assets?expiry=60&only_eligible=true') })
   const items = assets.data?.items ?? []
+  const fut = useQuery({ queryKey: ['levels-pairs', 'futures'], queryFn: () => api<{ items: { open: boolean }[] }>('/markets/futures/pairs') })
+  const fx = useQuery({ queryKey: ['levels-pairs', 'forex'], queryFn: () => api<{ items: { open: boolean }[] }>('/markets/forex/pairs') })
   const otc = items.filter((a) => a.is_otc && a.open).length
   const fin = items.filter((a) => !a.is_otc && a.open).length
   const markets: Market[] = [
     { code: 'OPTIONS', title: 'OTC рынок', to: '/signals/otc', count: assets.data ? otc : undefined, seed: 7, drift: 0.18 },
     { code: 'FIN', title: 'Официальные котировки', to: '/signals/official', count: assets.data ? fin : undefined, seed: 23, drift: 0.08 },
-    { code: 'FOREX', title: 'Валютные пары', to: '/forex', soon: true, seed: 41, drift: 0.05 },
-    { code: 'FUTURES', title: 'Фьючерсы', to: '/futures', soon: true, seed: 5, drift: -0.12 },
+    { code: 'FOREX', title: 'Валютные пары', to: '/markets/forex', count: fx.data ? fx.data.items.filter((p) => p.open).length : undefined, seed: 41, drift: 0.05 },
+    { code: 'FUTURES', title: 'Фьючерсы с плечом', to: '/markets/futures', count: fut.data ? fut.data.items.length : undefined, seed: 5, drift: -0.12 },
   ]
   const name = me.data?.first_name
   return (

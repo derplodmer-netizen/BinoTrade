@@ -33,13 +33,14 @@ class Container:
     engine: object | None = None                   # TradingEngine (executor process only)
     bot: object | None = None
     notifier: object | None = None
+    bybit: object | None = None                    # futures quotes (Bybit linear), created on first use
 
     @property
     def mode(self) -> str:
         return "mock" if self.settings.mock_mode else ("binodex" if self.settings.binodex_configured else "none")
 
     async def aclose(self) -> None:
-        for c in (self.binodex_client, self.partner):
+        for c in (self.binodex_client, self.partner, self.bybit):
             if c is not None:
                 try:
                     await c.aclose()

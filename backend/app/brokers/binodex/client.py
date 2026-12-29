@@ -138,6 +138,16 @@ class BinoDexClient:
                 log.warning("binodex pair skipped: %s", exc)
         return out
 
+    async def get_futures_pairs(self) -> list[dict]:
+        """Futures-tradable pairs (public): id, symbol (bare ticker), type, digits, tick_size, max_leverage."""
+        data = await self._request("GET", "/broker/pairs/futures")
+        return [r for r in data if isinstance(r, dict) and "id" in r and "symbol" in r] if isinstance(data, list) else []
+
+    async def get_forex_pairs(self) -> list[dict]:
+        """Forex instruments (public): id (same asset_id as in binary), symbol, digits, pip_size, swaps, is_open…"""
+        data = await self._request("GET", "/broker/pairs/forex")
+        return [r for r in data if isinstance(r, dict) and "id" in r and "symbol" in r] if isinstance(data, list) else []
+
     async def get_chart(self, asset_id: int, interval: str, start_time_ms: int, limit: int) -> list[Candle]:
         # start_time is required by the live API ("start_time (ms epoch) is required").
         params = {"asset_id": str(asset_id), "interval": interval, "limit": str(limit),

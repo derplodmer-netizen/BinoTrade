@@ -229,6 +229,9 @@ async def evaluate(c, user_id: int, signal_id: str) -> dict:
         sig = await s.get(Signal, signal_id)
         if sig is None or sig.user_id != user_id:
             raise SignalError("not_found", "Сигнал не найден", 404)
+        if sig.market in ("futures", "forex"):
+            from . import levels as levels_svc
+            return await levels_svc.evaluate(c, user_id, signal_id)
         view = signal_view(sig, now)
         closes = close_at(sig, now)
         if view["result"] or now < closes + timedelta(seconds=3) or c.market is None or not sig.expiry_sec:

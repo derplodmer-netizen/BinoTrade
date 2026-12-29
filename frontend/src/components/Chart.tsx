@@ -3,12 +3,15 @@ import { useMemo } from 'react'
 
 export type CandleRow = [number, number, number, number, number] // t, o, h, l, c
 
-export function CandleChart({ candles, height = 180, markPrice }: { candles: CandleRow[]; height?: number; markPrice?: number | null }) {
+export type ChartLevels = { entry: number; stop: number; take: number }
+
+export function CandleChart({ candles, height = 180, markPrice, levels }: { candles: CandleRow[]; height?: number; markPrice?: number | null; levels?: ChartLevels | null }) {
   const view = useMemo(() => {
     const data = candles.slice(-80)
     if (data.length < 2) return null
-    const hi = Math.max(...data.map((c) => c[2]))
-    const lo = Math.min(...data.map((c) => c[3]))
+    const extra = levels ? [levels.entry, levels.stop, levels.take] : []
+    const hi = Math.max(...data.map((c) => c[2]), ...extra)
+    const lo = Math.min(...data.map((c) => c[3]), ...extra)
     const pad = (hi - lo) * 0.08 || hi * 0.0005
     const top = hi + pad
     const bottom = lo - pad
@@ -16,7 +19,7 @@ export function CandleChart({ candles, height = 180, markPrice }: { candles: Can
     const step = W / data.length
     const y = (v: number) => ((top - v) / (top - bottom)) * height
     return { data, y, step, W, last: data[data.length - 1][4], top, bottom }
-  }, [candles, height])
+  }, [candles, height, levels])
 
   if (!view) return <div className="flex items-center justify-center text-[13px] text-muted" style={{ height }}>Нет данных графика</div>
   const { data, y, step, W, last } = view
@@ -41,7 +44,17 @@ export function CandleChart({ candles, height = 180, markPrice }: { candles: Can
           </g>
         )
       })}
-      <line x1={0} x2={W} y1={lastY} y2={lastY} stroke="#C9A86A" strokeWidth={1} strokeDasharray="4 3" />
+      {levels ? (
+        <>
+          <rect x={0} width={W} y={Math.min(y(levels.entry), y(levels.take))} height={Math.abs(y(levels.take) - y(levels.entry))} fill="#7FB896" opacity={0.08} />
+          <rect x={0} width={W} y={Math.min(y(levels.entry), y(levels.stop))} height={Math.abs(y(levels.stop) - y(levels.entry))} fill="#D7766C" opacity={0.08} />
+          <line x1={0} x2={W} y1={y(levels.take)} y2={y(levels.take)} stroke="#7FB896" strokeWidth={1.2} strokeDasharray="5 4" />
+          <line x1={0} x2={W} y1={y(levels.stop)} y2={y(levels.stop)} stroke="#D7766C" strokeWidth={1.2} strokeDasharray="5 4" />
+          <line x1={0} x2={W} y1={y(levels.entry)} y2={y(levels.entry)} stroke="#C9A86A" strokeWidth={1.2} />
+        </>
+      ) : (
+        <line x1={0} x2={W} y1={lastY} y2={lastY} stroke="#C9A86A" strokeWidth={1} strokeDasharray="4 3" />
+      )}
     </svg>
   )
 }
