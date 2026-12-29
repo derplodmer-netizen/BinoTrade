@@ -19,8 +19,9 @@ type LSignal = {
   id: string; market: Market; asset_id: number; symbol: string; direction: 'long' | 'short'; entry: string; stop_loss: string; take_profit: string
   horizon: '15m' | '1h'; timeframe: string; risk: 'LOW' | 'MEDIUM' | 'HIGH'; strength: number | null; basis: string; summary: string
   created_at: string; close_at: string; result: 'WIN' | 'LOSS' | 'DRAW' | null; close_price: number | null
-  exit_reason: 'tp' | 'sl' | 'time' | null; link: string | null; forex?: ForexSpec | null
+  exit_reason: 'tp' | 'sl' | 'time' | null; link: string | null; forex?: ForexSpec | null; futures?: FuturesSpec | null
 }
+type FuturesSpec = { max_leverage: number | null; tick_size: string | number | null; sl_pct: number; tp_pct: number }
 type ForexSpec = {
   pip_size: number | null; contract_size: number | null; min_volume: number | null; max_volume: number | null
   volume_step: number | null; max_leverage: number | null; swap_long: number | null; swap_short: number | null
@@ -124,6 +125,76 @@ function PositionCalc({ sig, f }: { sig: LSignal; f: ForexSpec }) {
   )
 }
 
+// Futures ticket terms: margin mode, leverage, size in USDT (collateral). Position = collateral x leverage; PnL at
+// the levels = position x move; liquidation (isolated) is roughly a 1/leverage move against the entry.
+function FuturesCalc({ sig, f }: { sig: LSignal; f: FuturesSpec }) {
+  const bal = useQuery({ queryKey: ['balance'], queryFn: () => api<any>('/broker/balance'), retry: false })
+  const funds = Number(bal.data?.real?.available) > 0 ? Number(bal.data.real.available) : Number(bal.data?.demo?.available ?? 0)
+  const maxLev = f.max_leverage ?? 100
+  const safeLev = Math.max(1, Math.floor(100 / (f.sl_pct * 1.5)))     // liquidation at least 1.5x further than the stop
+  const levOptions = Array.from(new Set([2, 3, 5, 10, 20, 50, 100, maxLev].filter((l) => l <= maxLev))).sort((a, b) => a - b)
+  const [mode, setMode] = useState<'isolated' | 'cross'>('isolated')
+  const [lev, setLev] = useState(Math.min(Math.max(2, Math.min(safeLev, 10)), maxLev))
+  const [share, setShare] = useState(10)
+  const [amount, setAmount] = useState<string | null>(null)
+  const collateral = Number(amount ?? (funds ? (funds * share / 100).toFixed(2) : '10'))
+  const entry = Number(sig.entry)
+  const long = sig.direction === 'long'
+  const size = collateral * lev
+  const coins = size / entry
+  const lossAtSl = size * f.sl_pct / 100
+  const gainAtTp = size * f.tp_pct / 100
+  const liq = long ? entry * (1 - 1 / lev) : entry * (1 + 1 / lev)
+  const liqBeforeStop = mode === 'isolated' && (100 / lev) <= f.sl_pct
+  const usdt = (v: number) => `${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDT`
+  return (
+    <div className="space-y-3 rounded-2xl border border-white/[0.07] p-3.5">
+      <div className="text-[14px] font-semibold">Расчёт позиции</div>
+      <div className="flex rounded-xl bg-card2 p-[3px]">
+        {([['isolated', 'Изолированная'], ['cross', 'Кросс']] as const).map(([k, l]) => (
+          <button key={k} onClick={() => setMode(k)} className={`h-8 flex-1 rounded-[9px] text-[12.5px] font-semibold ${mode === k ? 'bg-[#2E2C29] text-ink' : 'text-muted'}`}>{l}</button>
+        ))}
+      </div>
+      <div>
+        <div className="mb-1.5 flex justify-between text-[12px] text-muted"><span>Плечо</span><span>безопасно до {Math.min(safeLev, maxLev)}x</span></div>
+        <div className="flex flex-wrap gap-1.5">
+          {levOptions.map((l) => (
+            <button key={l} onClick={() => setLev(l)} className={`h-8 rounded-full px-3 text-[12.5px] font-semibold ${lev === l ? 'bg-accent text-[#16120B]' : l > safeLev ? 'bg-card2 text-loss/80' : 'bg-card2 text-muted'}`}>{l}x</button>
+          ))}
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <div className="mb-1.5 text-[12px] text-muted">Доля средств</div>
+          <div className="flex gap-1">
+            {[5, 10, 25, 50].map((p) => (
+              <button key={p} onClick={() => { setShare(p); setAmount(null) }} className={`h-8 flex-1 rounded-lg text-[12px] font-semibold ${share === p && amount === null ? 'bg-accent-soft text-accent shadow-[inset_0_0_0_1px_rgba(201,168,106,0.6)]' : 'bg-card2 text-muted'}`}>{p}%</button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <div className="mb-1.5 text-[12px] text-muted">Размер, USDT</div>
+          <Input className="h-8 text-[13px]" inputMode="decimal" value={amount ?? (funds ? (funds * share / 100).toFixed(2) : '10')} onChange={(e) => setAmount(e.target.value.replace(',', '.'))} />
+        </div>
+      </div>
+      <div className="divide-y divide-white/[0.05] text-[13px]">
+        {([
+          ['Ваши средства', usdt(funds), ''],
+          ['С учётом плеча', `${usdt(size)} · ${coins.toPrecision(4)} ${sig.symbol}`, 'text-accent'],
+          ['Убыток по стопу', `${usdt(lossAtSl)} · ${(lossAtSl / (collateral || 1) * 100).toFixed(1)}% маржи`, 'text-loss'],
+          ['Прибыль по тейку', `${usdt(gainAtTp)} · ${(gainAtTp / (collateral || 1) * 100).toFixed(1)}% маржи`, 'text-profit'],
+          ['Ликвидация', mode === 'isolated' ? `≈ ${price(liq)}` : 'зависит от всего баланса', liqBeforeStop ? 'text-loss' : ''],
+        ] as [string, string, string][]).map(([k, v, cls]) => (
+          <div key={k} className="flex justify-between gap-3 py-1.5"><span className="text-muted">{k}</span><span className={`text-right font-semibold tabular-nums ${cls}`}>{v}</span></div>
+        ))}
+      </div>
+      {liqBeforeStop && <p className="text-[12px] text-loss">С плечом {lev}x позицию ликвидирует раньше, чем сработает стоп. Уменьши плечо до {Math.min(safeLev, maxLev)}x или ниже.</p>}
+      {collateral > funds && funds > 0 && <p className="text-[12px] text-loss">Размер больше доступных средств.</p>}
+      <p className="text-[11.5px] text-muted">На Binodex поставь тот же режим маржи и плечо, размер в USDT и TP/SL из сигнала. Ликвидация показана примерно, без учёта комиссий и фандинга.</p>
+    </div>
+  )
+}
+
 function Ticket({ sig, market, onRepeat, repeating }: { sig: LSignal; market: Market; onRepeat: () => void; repeating: boolean }) {
   const [open, setOpen] = useState(false)
   const long = sig.direction === 'long'
@@ -174,6 +245,7 @@ function Ticket({ sig, market, onRepeat, repeating }: { sig: LSignal; market: Ma
         </div>
 
         {market === 'forex' && sig.forex && !res && <PositionCalc sig={sig} f={sig.forex} />}
+        {market === 'futures' && sig.futures && !res && <FuturesCalc sig={sig} f={sig.futures} />}
         {!res && sig.link && <Button full onClick={() => openExternal(sig.link!)}><ExternalLink className="h-4 w-4" /> Открыть Binodex</Button>}
         <button onClick={() => setOpen(!open)} className="flex items-center gap-1 text-[12.5px] font-semibold text-accent">
           Почему этот сигнал <ChevronDown className={`h-4 w-4 transition ${open ? 'rotate-180' : ''}`} />

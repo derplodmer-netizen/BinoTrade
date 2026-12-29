@@ -49,7 +49,8 @@ async def pairs(c, market: str) -> list[dict]:
     if market == "futures":
         rows = await c.binodex_client.get_futures_pairs()
         out = [{"asset_id": int(r["id"]), "symbol": str(r["symbol"]), "type": r.get("type"), "open": True,
-                "max_leverage": r.get("max_leverage"), "digits": r.get("digits")} for r in rows]
+                "max_leverage": r.get("max_leverage"), "digits": r.get("digits"), "tick_size": r.get("tick_size")}
+               for r in rows]
         rank = {s: i for i, s in enumerate(FUTURES_MAJORS)}
     else:
         rows = await c.binodex_client.get_forex_pairs()
@@ -118,7 +119,7 @@ def levels_view(s: Signal, now=None) -> dict:
              stop_loss=str(s.stop_loss) if s.stop_loss is not None else None,
              take_profit=str(s.take_profit) if s.take_profit is not None else None,
              horizon=a.get("horizon"), strength=a.get("strength"), exit_reason=a.get("exit_reason"),
-             forex=a.get("forex"))
+             forex=a.get("forex"), futures=a.get("futures"))
     return v
 
 
@@ -162,6 +163,10 @@ async def request(c, user_id: int, market: str, asset_id: int | None, horizon: s
     horizon_sec = HORIZONS[horizon][2]
     link = (c.settings.binodex_platform_url or "https://binodex.app").rstrip("/") + "/"
     extra = {}
+    if market == "futures":
+        extra["futures"] = {"max_leverage": pair.get("max_leverage"), "tick_size": pair.get("tick_size"),
+                            "sl_pct": round(abs(sig.entry - sig.stop_loss) / sig.entry * 100, 4),
+                            "tp_pct": round(abs(sig.take_profit - sig.entry) / sig.entry * 100, 4)}
     if market == "forex":
         spec = dict(pair.get("spec") or {})
         pip = float(spec.get("pip_size") or 0) or None
