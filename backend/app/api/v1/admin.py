@@ -5,7 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 
@@ -59,28 +59,77 @@ async def overview(p: Principal = Depends(require("users.read")), c=Depends(cont
 
 
 # ------------------------------------------------------------------ users
-def _user_row(u: User, tokens: int | None = None, linked: bool | None = None) -> dict:
+def _user_row(u: User, tokens: int | None = None, linked: bool | None = None, binodex_id: int | None = None) -> dict:
     return {"id": u.id, "username": u.username, "first_name": u.first_name, "registered_at": u.created_at.isoformat(),
             "last_seen_at": u.last_seen_at.isoformat() if u.last_seen_at else None, "blocked": u.is_blocked,
-            "kill_switch": u.kill_switch, "tokens": tokens, "broker_linked": linked}
+            "kill_switch": u.kill_switch, "tokens": tokens, "broker_linked": linked, "binodex_id": binodex_id}
 
 
-@router.get("/users")
-async def users(p: Principal = Depends(require("users.read")), q: str | None = Query(None, max_length=64),
-                limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)):
+def _users_query(q: str | None):
     from ...models import TokenBalance
-    stmt = select(User, TokenBalance.balance, BrokerAccount.user_id).outerjoin(
+    stmt = select(User, TokenBalance.balance, BrokerAccount.external_user_id, BrokerAccount.user_id).outerjoin(
         TokenBalance, TokenBalance.user_id == User.id).outerjoin(
         BrokerAccount, (BrokerAccount.user_id == User.id) & (BrokerAccount.broker == "binodex"))
     if q:
         q = q.strip().lstrip("@")
         conds = [User.username.ilike(f"%{q}%"), User.first_name.ilike(f"%{q}%")]
         if q.isdigit():
-            conds.append(User.id == int(q))
+            conds += [User.id == int(q), BrokerAccount.external_user_id == int(q)]
         stmt = stmt.where(or_(*conds))
+    return stmt
+
+
+@router.get("/users")
+async def users(p: Principal = Depends(require("users.read")), q: str | None = Query(None, max_length=64),
+                limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)):
+    """Everyone who started the bot: Telegram id, @username, name, Binodex id, tokens; newest first."""
+    stmt = _users_query(q)
     async with session_scope() as s:
+        total = (await s.execute(select(func.count()).select_from(stmt.subquery()))).scalar_one()
         rows = (await s.execute(stmt.order_by(User.created_at.desc()).limit(limit).offset(offset))).all()
-    return {"items": [_user_row(u, int(b or 0), acc is not None) for u, b, acc in rows]}
+    return {"total": total, "items": [_user_row(u, int(b or 0), acc is not None, ext) for u, b, ext, acc in rows]}
+
+
+async def users_csv_bytes(q: str | None = None) -> tuple[bytes, int]:
+    """Everyone who started the bot as a CSV (up to 20 000 rows), newest first; Excel-friendly UTF-8 with BOM."""
+    import csv
+    import io
+    async with session_scope() as s:
+        rows = (await s.execute(_users_query(q).order_by(User.created_at.desc()).limit(20000))).all()
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["telegram_id", "username", "first_name", "binodex_id", "registered_at", "last_seen_at", "tokens", "blocked"])
+    for u, b, ext, _ in rows:
+        w.writerow([u.id, u.username or "", u.first_name or "", ext or "", u.created_at.isoformat(),
+                    u.last_seen_at.isoformat() if u.last_seen_at else "", int(b or 0), "yes" if u.is_blocked else ""])
+    return ("\ufeff" + buf.getvalue()).encode("utf-8"), len(rows)
+
+
+@router.get("/users.csv")
+async def users_csv(p: Principal = Depends(require("users.read")), q: str | None = Query(None, max_length=64)):
+    from fastapi.responses import Response
+    data, n = await users_csv_bytes(q)
+    await write_audit(p.user.id, p.role, "users.export", target_type="users", after={"rows": n})
+    return Response(data, media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": "attachment; filename=binotrade-users.csv"})
+
+
+@router.post("/users/export-to-chat")
+async def users_export_to_chat(request: Request, p: Principal = Depends(require("users.read"))):
+    """Send the CSV to the admin's own Telegram chat (a download inside the Mini App webview is unreliable)."""
+    bots = getattr(request.app.state, "bots", None)
+    bot = getattr(bots, "admin", None) or getattr(bots, "user", None)
+    if bot is None:
+        raise ApiError("bot_unavailable", "Бот сейчас недоступен", 503)
+    from aiogram.types import BufferedInputFile
+    data, n = await users_csv_bytes()
+    try:
+        await bot.send_document(p.user.id, BufferedInputFile(data, filename="binotrade-users.csv"),
+                                caption=f"Пользователей: {n}")
+    except Exception as exc:
+        raise ApiError("send_failed", "Не удалось отправить файл: открой чат с ботом и нажми /start", 409) from exc
+    await write_audit(p.user.id, p.role, "users.export", target_type="users", after={"rows": n}, via="miniapp")
+    return {"sent": True, "rows": n}
 
 
 @router.get("/users/{user_id}")
@@ -91,7 +140,7 @@ async def user_detail(user_id: int, p: Principal = Depends(require("users.read")
             raise ApiError("not_found", "Пользователь не найден", 404)
         acc = await s.get(BrokerAccount, (user_id, "binodex"))
         role = await s.get(UserRole, user_id)
-    out = _user_row(u, await c.tokens.balance(user_id), acc is not None)
+    out = _user_row(u, await c.tokens.balance(user_id), acc is not None, acc.external_user_id if acc else None)
     out["role"] = "OWNER" if user_id == c.settings.owner_telegram_id else (role.role if role else "USER")
     out["block_reason"] = u.block_reason
     out["broker"] = None if acc is None else {
