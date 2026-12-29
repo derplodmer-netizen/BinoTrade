@@ -55,12 +55,38 @@ async def pairs(c, market: str) -> list[dict]:
         rows = await c.binodex_client.get_forex_pairs()
         out = [{"asset_id": int(r["id"]), "symbol": str(r["symbol"]), "type": r.get("type", "currency"),
                 "open": bool(r.get("is_open", True)) and r.get("trade_mode", "full") == "full",
-                "max_leverage": r.get("max_leverage"), "digits": r.get("digits")} for r in rows
-               if r.get("trade_mode", "full") != "disabled"]
+                "max_leverage": r.get("max_leverage"), "digits": r.get("digits"), "spec": forex_spec(r)}
+               for r in rows if r.get("trade_mode", "full") != "disabled"]
         rank = {s: i for i, s in enumerate(FOREX_MAJORS)}
     out.sort(key=lambda p: (not p["open"], rank.get(p["symbol"], 999), p["symbol"]))
     _pairs_cache[market] = (time.monotonic(), out)
     return out
+
+
+def forex_spec(r: dict) -> dict:
+    """Instrument terms the platform's order ticket uses (Binodex GET /broker/pairs/forex)."""
+    keys = ("base", "quote", "digits", "pip_size", "contract_size", "min_volume", "max_volume", "volume_step",
+            "max_leverage", "swap_long", "swap_short", "commission_per_lot", "quote_to_usd", "stops_level")
+    return {k: r.get(k) for k in keys}
+
+
+async def quote_usd_rate(c, pair: dict) -> float | None:
+    """One unit of the pair's quote currency in USD: 1 for …/USD, else via the converter pair the instrument names
+    (quote_to_usd: {asset_id, op}) at its last chart price. None when it cannot be determined."""
+    spec = pair.get("spec") or {}
+    if (spec.get("quote") or str(pair["symbol"]).split("/")[-1]).upper() == "USD":
+        return 1.0
+    conv = spec.get("quote_to_usd")
+    if not isinstance(conv, dict) or "asset_id" not in conv:
+        return None
+    try:
+        ks = await candles(c, "forex", {"asset_id": int(conv["asset_id"]), "symbol": "conv"}, "1m", 5)
+    except Exception:
+        return None
+    if not ks:
+        return None
+    mid = float(ks[-1].c)
+    return mid if conv.get("op") == "mul" else (1 / mid if mid else None)
 
 
 async def candles(c, market: str, pair: dict, tf: str, limit: int = 200) -> list:
@@ -91,7 +117,8 @@ def levels_view(s: Signal, now=None) -> dict:
     v.update(entry=str(s.entry) if s.entry is not None else None,
              stop_loss=str(s.stop_loss) if s.stop_loss is not None else None,
              take_profit=str(s.take_profit) if s.take_profit is not None else None,
-             horizon=a.get("horizon"), strength=a.get("strength"), exit_reason=a.get("exit_reason"))
+             horizon=a.get("horizon"), strength=a.get("strength"), exit_reason=a.get("exit_reason"),
+             forex=a.get("forex"))
     return v
 
 
@@ -134,13 +161,21 @@ async def request(c, user_id: int, market: str, asset_id: int | None, horizon: s
     now = utcnow()
     horizon_sec = HORIZONS[horizon][2]
     link = (c.settings.binodex_platform_url or "https://binodex.app").rstrip("/") + "/"
+    extra = {}
+    if market == "forex":
+        spec = dict(pair.get("spec") or {})
+        pip = float(spec.get("pip_size") or 0) or None
+        extra["forex"] = {**spec, "usd_rate": await quote_usd_rate(c, pair),
+                          "sl_pips": round(abs(sig.entry - sig.stop_loss) / pip, 1) if pip else None,
+                          "tp_pips": round(abs(sig.take_profit - sig.entry) / pip, 1) if pip else None}
     row = Signal(id=signal_id, market=market, user_id=user_id, broker="binodex", asset_id=pair["asset_id"],
                  symbol=sig.symbol, is_otc=False, direction=sig.direction, timeframe=sig.timeframe,
                  expiry_sec=horizon_sec, price=Decimal(str(sig.entry)), entry=Decimal(str(sig.entry)),
                  stop_loss=Decimal(str(round(sig.stop_loss, 8))), take_profit=Decimal(str(round(sig.take_profit, 8))),
                  risk=sig.risk, basis=sig.basis, status="ACTIVE", tokens_charged=cost,
                  analysis={"indicators": sig.indicators, "summary": sig.summary, "strategy": "trend_levels_v1",
-                           "horizon": horizon, "strength": sig.strength, "link": link, "bar_tf": HORIZONS[horizon][1]},
+                           "horizon": horizon, "strength": sig.strength, "link": link, "bar_tf": HORIZONS[horizon][1],
+                           **extra},
                  quote_ts=now, created_at=now, expires_at=now + timedelta(seconds=eff.signal_decision_window))
     async with session_scope() as s:
         s.add(row)

@@ -19,7 +19,12 @@ type LSignal = {
   id: string; market: Market; asset_id: number; symbol: string; direction: 'long' | 'short'; entry: string; stop_loss: string; take_profit: string
   horizon: '15m' | '1h'; timeframe: string; risk: 'LOW' | 'MEDIUM' | 'HIGH'; strength: number | null; basis: string; summary: string
   created_at: string; close_at: string; result: 'WIN' | 'LOSS' | 'DRAW' | null; close_price: number | null
-  exit_reason: 'tp' | 'sl' | 'time' | null; link: string | null
+  exit_reason: 'tp' | 'sl' | 'time' | null; link: string | null; forex?: ForexSpec | null
+}
+type ForexSpec = {
+  pip_size: number | null; contract_size: number | null; min_volume: number | null; max_volume: number | null
+  volume_step: number | null; max_leverage: number | null; swap_long: number | null; swap_short: number | null
+  commission_per_lot: number | null; usd_rate: number | null; sl_pips: number | null; tp_pips: number | null; quote?: string | null
 }
 type Resp = { signal: LSignal | null; reasons: Record<string, string[]> }
 
@@ -38,6 +43,83 @@ function Row({ k, v, cls = '' }: { k: string; v: string; cls?: string }) {
     <div className="flex items-center justify-between py-2.5">
       <span className="text-[13.5px] text-muted">{k}</span>
       <span className={`text-[15px] font-semibold tabular-nums ${cls}`}>{v}</span>
+    </div>
+  )
+}
+
+const LEVERAGES = [1, 10, 50, 100, 500, 1000, 2000, 5000]
+const usd = (v: number) => `${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`
+
+// Position size the way the platform's forex ticket counts it: lots from the risk on the stop-loss, then margin
+// (volume x contract x price x usd_rate / leverage), pip value, swaps and commission from the instrument's terms.
+function PositionCalc({ sig, f }: { sig: LSignal; f: ForexSpec }) {
+  const bal = useQuery({ queryKey: ['balance'], queryFn: () => api<any>('/broker/balance'), retry: false })
+  const balance = Number(bal.data?.real?.available) > 0 ? Number(bal.data.real.available) : Number(bal.data?.demo?.available ?? 0)
+  const maxLev = f.max_leverage ?? 5000
+  const [lev, setLev] = useState(Math.min(100, maxLev))
+  const [riskPct, setRiskPct] = useState(1)
+  const [dep, setDep] = useState<string | null>(null)
+  const deposit = Number(dep ?? (balance ? balance.toFixed(2) : '1000'))
+  if (!f.pip_size || !f.contract_size || !f.usd_rate || !f.sl_pips) {
+    return <Notice>Для расчёта объёма не хватает условий инструмента. Открой калькулятор риска на Binodex.</Notice>
+  }
+  const entry = Number(sig.entry)
+  const pipPerLot = f.contract_size * f.pip_size * f.usd_rate
+  const step = f.volume_step || 0.01
+  const raw = (deposit * riskPct / 100) / (f.sl_pips * pipPerLot)
+  let lots = Math.floor(raw / step) * step
+  lots = Math.min(Math.max(lots, 0), f.max_volume ?? lots)
+  const tooSmall = lots < (f.min_volume ?? step)
+  if (tooSmall) lots = f.min_volume ?? step
+  lots = Number(lots.toFixed(2))
+  const notional = lots * f.contract_size * entry * f.usd_rate
+  const margin = notional / lev
+  const pip = lots * pipPerLot
+  const long = sig.direction === 'long'
+  const swap = lots * ((long ? f.swap_long : f.swap_short) ?? 0)
+  const fee = lots * (f.commission_per_lot ?? 0) * 2
+  return (
+    <div className="space-y-3 rounded-2xl border border-white/[0.07] p-3.5">
+      <div className="text-[14px] font-semibold">Расчёт позиции</div>
+      <div>
+        <div className="mb-1.5 text-[12px] text-muted">Плечо счёта</div>
+        <div className="flex flex-wrap gap-1.5">
+          {LEVERAGES.filter((l) => l <= maxLev).map((l) => (
+            <button key={l} onClick={() => setLev(l)} className={`h-8 rounded-full px-3 text-[12.5px] font-semibold ${lev === l ? 'bg-accent text-[#16120B]' : 'bg-card2 text-muted'}`}>1:{l}</button>
+          ))}
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <div className="mb-1.5 text-[12px] text-muted">Риск на сделку</div>
+          <div className="flex gap-1">
+            {[0.5, 1, 2, 5].map((r) => (
+              <button key={r} onClick={() => setRiskPct(r)} className={`h-8 flex-1 rounded-lg text-[12.5px] font-semibold ${riskPct === r ? 'bg-accent-soft text-accent shadow-[inset_0_0_0_1px_rgba(201,168,106,0.6)]' : 'bg-card2 text-muted'}`}>{r}%</button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <div className="mb-1.5 text-[12px] text-muted">Депозит, USD</div>
+          <Input className="h-8 text-[13px]" inputMode="decimal" value={dep ?? (balance ? balance.toFixed(2) : '1000')} onChange={(e) => setDep(e.target.value.replace(',', '.'))} />
+        </div>
+      </div>
+      <div className="divide-y divide-white/[0.05] text-[13px]">
+        {([
+          ['Объём, лоты', lots.toFixed(2), 'text-accent'],
+          ['Риск по стопу', `${usd(f.sl_pips * pip)} · ${f.sl_pips} п.`, 'text-loss'],
+          ['Прибыль по тейку', `${usd((f.tp_pips ?? 0) * pip)} · ${f.tp_pips ?? '—'} п.`, 'text-profit'],
+          ['Объём позиции', usd(notional), ''],
+          ['Маржа', usd(margin), margin > deposit ? 'text-loss' : ''],
+          ['Стоимость пункта', usd(pip), ''],
+          [`Своп за ночь, ${long ? 'Buy' : 'Sell'}`, usd(swap), ''],
+          ['Комиссия', usd(fee), ''],
+        ] as [string, string, string][]).map(([k, v, cls]) => (
+          <div key={k} className="flex justify-between py-1.5"><span className="text-muted">{k}</span><span className={`font-semibold tabular-nums ${cls}`}>{v}</span></div>
+        ))}
+      </div>
+      {tooSmall && <p className="text-[12px] text-loss">При таком риске объём меньше минимального ({f.min_volume ?? step} лота) — минимальный лот рискует больше {riskPct}%.</p>}
+      {margin > deposit && <p className="text-[12px] text-loss">Маржи не хватает: увеличь плечо или уменьши риск.</p>}
+      <p className="text-[11.5px] text-muted">Цена входа — середина между Bid и Ask. На Binodex Buy исполняется по Ask, Sell по Bid, разница — спред.</p>
     </div>
   )
 }
@@ -91,6 +173,7 @@ function Ticket({ sig, market, onRepeat, repeating }: { sig: LSignal; market: Ma
           <Row k="Держать до" v={new Date(sig.close_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })} />
         </div>
 
+        {market === 'forex' && sig.forex && !res && <PositionCalc sig={sig} f={sig.forex} />}
         {!res && sig.link && <Button full onClick={() => openExternal(sig.link!)}><ExternalLink className="h-4 w-4" /> Открыть Binodex</Button>}
         <button onClick={() => setOpen(!open)} className="flex items-center gap-1 text-[12.5px] font-semibold text-accent">
           Почему этот сигнал <ChevronDown className={`h-4 w-4 transition ${open ? 'rotate-180' : ''}`} />
