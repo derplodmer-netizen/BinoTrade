@@ -11,9 +11,9 @@ import { ApiError, DEV_AUTH, ensureAuth } from './lib/api'
 import { initTelegram, inTelegram } from './lib/telegram'
 import { ReferralsPage, StatsPage, TokensPage } from './pages/Account'
 import AdminPage from './pages/admin/Admin'
-import { ComingSoon } from './pages/ComingSoon'
 import { CoursePage, EducationHome, LessonPage } from './pages/Education'
 import HomePage from './pages/Home'
+import LevelsPage from './pages/Levels'
 import OptionsPage from './pages/Options'
 import ProfilePage from './pages/Profile'
 
@@ -44,12 +44,13 @@ const router = createHashRouter([
       { index: true, element: <HomePage /> },
       { path: 'signals', element: <Navigate to="/signals/otc" replace /> },
       { path: 'signals/:market', element: <OptionsPage /> },
+      { path: 'markets/:market', element: <LevelsPage /> },
       { path: 'options', element: <Navigate to="/signals/otc" replace /> },
       { path: 'education', element: <EducationHome /> },
       { path: 'education/course/:id', element: <CoursePage /> },
       { path: 'education/lesson/:id', element: <LessonPage /> },
-      { path: 'futures', element: <ComingSoon market="futures" /> },
-      { path: 'forex', element: <ComingSoon market="forex" /> },
+      { path: 'futures', element: <Navigate to="/markets/futures" replace /> },
+      { path: 'forex', element: <Navigate to="/markets/forex" replace /> },
       { path: 'profile', element: <ProfilePage /> },
       { path: 'tokens', element: <TokensPage /> },
       { path: 'stats', element: <StatsPage /> },

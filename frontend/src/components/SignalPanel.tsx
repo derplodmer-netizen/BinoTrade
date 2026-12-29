@@ -53,7 +53,7 @@ function Ring({ left, total, color, label }: { left: number; total: number; colo
 }
 
 // Drawn plus / minus badge with a soft glow (instead of an emoji, which looks different on every phone).
-function ResultMark({ win }: { win: boolean }) {
+export function ResultMark({ win }: { win: boolean }) {
   const c = win ? '#7FB896' : '#D7766C'
   return (
     <div className="relative mx-auto h-16 w-16">

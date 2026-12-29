@@ -112,6 +112,45 @@ async def signals_history(p: Principal = Depends(member), limit: int = Query(50,
     return {"items": await signal_svc.history(p.user.id, limit)}
 
 
+class LevelsRequest(BaseModel):
+    market: Literal["futures", "forex"]
+    asset_id: int | None = None
+    horizon: Literal["15m", "1h"] = "15m"
+
+
+@router.get("/markets/{market}/pairs", tags=["market"])
+async def level_pairs(market: Literal["futures", "forex"], p: Principal = Depends(member), c=Depends(container)):
+    from ...services import levels as levels_svc
+    try:
+        return {"items": await levels_svc.pairs(c, market)}
+    except signal_svc.SignalError as exc:
+        raise ApiError(exc.code, exc.message, exc.status) from exc
+
+
+@router.get("/markets/{market}/candles", tags=["market"])
+async def level_candles(market: Literal["futures", "forex"], asset_id: int, tf: Literal["1m", "5m", "15m"] = "5m",
+                        p: Principal = Depends(member), c=Depends(container)):
+    from ...services import levels as levels_svc
+    pair = next((x for x in await levels_svc.pairs(c, market) if x["asset_id"] == asset_id), None)
+    if pair is None:
+        raise ApiError("bad_asset", "Пара недоступна", 404)
+    try:
+        ks = await levels_svc.candles(c, market, pair, tf, 120)
+    except Exception as exc:
+        raise ApiError("quotes_unavailable", "Котировки недоступны", 503) from exc
+    return {"candles": [[k.t, k.o, k.h, k.l, k.c] for k in ks]}
+
+
+@router.post("/signals/levels", tags=["signals"])
+async def levels_signal(body: LevelsRequest, p: Principal = Depends(member), c=Depends(container)):
+    """FUTURES / FOREX signal: direction with entry, stop-loss, take-profit and a horizon."""
+    from ...services import levels as levels_svc
+    try:
+        return await levels_svc.request(c, p.user.id, body.market, body.asset_id, body.horizon)
+    except signal_svc.SignalError as exc:
+        raise ApiError(exc.code, exc.message, exc.status) from exc
+
+
 @router.get("/signals/item/{signal_id}", tags=["signals"])
 async def signal_item(signal_id: str, p: Principal = Depends(member), c=Depends(container)):
     """An issued signal; after its close time it carries the result graded on the broker's candles."""
