@@ -9,6 +9,9 @@ import { useNow } from '../lib/hooks'
 import { haptic, openExternal } from '../lib/telegram'
 import { useApp } from '../store/app'
 import { Badge, Button, Card, Notice } from './ui'
+import { thinkThen, ThinkingCard } from './Thinking'
+
+const OPTION_STEPS = ['Загружаем свежие котировки', 'Определяем структуру рынка', 'Ищем имбалансы и уровни', 'Сверяем индикаторы', 'Выбираем направление и вход']
 
 type Signal = {
   id: string; symbol: string; is_otc: boolean; direction: 'up' | 'down'; price: string; timeframe: string
@@ -83,7 +86,7 @@ function Row({ k, v, cls = '' }: { k: string; v: string; cls?: string }) {
 }
 
 function Ticket({ sig, now, receivedAt, onRepeat, repeating }: { sig: Signal; now: number; receivedAt: number; onRepeat: () => void; repeating: boolean }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(true)
   const up = sig.direction === 'up'
   const { start: t0, enterBy, closeAt } = timeline(sig, receivedAt)
   const phase = sig.result ? 'done' : now < enterBy ? 'entry' : now < closeAt ? 'running' : 'grading'
@@ -153,8 +156,8 @@ function Ticket({ sig, now, receivedAt, onRepeat, repeating }: { sig: Signal; no
       </button>
       {open && (
         <div className="space-y-2 rounded-xl bg-white/[0.04] p-3 text-[12.5px] leading-relaxed text-muted">
-          <p className="text-ink/85">{sig.summary}</p>
-          <p>{sig.basis}</p>
+          <p className="text-ink/85">{sig.basis}</p>
+          <p>{sig.summary}</p>
         </div>
       )}
       </div>
@@ -202,7 +205,7 @@ export function SignalPanel({ assetId, expiry, enabled, cost, market }: { assetI
   const now = useNow(250)
 
   const request = useMutation({
-    mutationFn: () => api<SignalResp>('/signals/options', { body: { asset_id: assetId, expiry_sec: expiry, market } }),
+    mutationFn: () => thinkThen(() => api<SignalResp>('/signals/options', { body: { asset_id: assetId, expiry_sec: expiry, market } })),
     onSuccess: (d) => { setResp({ ...d, receivedAt: Date.now() }); if (d.signal) { haptic('medium'); qc.invalidateQueries({ queryKey: ['me'] }) } },
     onError: (e) => showToast(errorText(e), 'error'),
   })
@@ -232,11 +235,12 @@ export function SignalPanel({ assetId, expiry, enabled, cost, market }: { assetI
   return (
     <div className="space-y-3">
       <Button full variant={busy ? 'secondary' : 'primary'} onClick={() => request.mutate()} loading={request.isPending} disabled={busy}>
-        <Radar className="h-4 w-4" /> {busy ? 'Сигнал в работе' : sig ? 'Следующий сигнал' : 'Получить сигнал'}
+        {!request.isPending && <Radar className="h-4 w-4" />} {request.isPending ? 'Анализируем…' : busy ? 'Сигнал в работе' : sig ? 'Следующий сигнал' : 'Получить сигнал'}
       </Button>
       <div className="text-center text-[12px] text-muted">{cost > 0 ? `Сигнал — ${cost} ток., если сигнала нет — бесплатно` : 'Сигналы бесплатные'}</div>
 
-      {resp && !sig && (
+      {request.isPending && <ThinkingCard steps={OPTION_STEPS} />}
+      {!request.isPending && resp && !sig && (
         <Card>
           <div className="text-[15px] font-bold">Сейчас уверенного сигнала нет</div>
           <div className="mt-1 text-[13px] text-muted">Попробуй через минуту или выбери другую пару. Что видит анализ:</div>
@@ -248,7 +252,7 @@ export function SignalPanel({ assetId, expiry, enabled, cost, market }: { assetI
         </Card>
       )}
 
-      {sig && <Ticket sig={sig} now={now} receivedAt={resp?.receivedAt ?? Date.now()} onRepeat={() => request.mutate()} repeating={request.isPending} />}
+      {sig && !request.isPending && <Ticket sig={sig} now={now} receivedAt={resp?.receivedAt ?? Date.now()} onRepeat={() => request.mutate()} repeating={request.isPending} />}
       <p className="px-1 text-center text-[11px] text-muted">Анализ сигналов строится на индикаторном движении.</p>
     </div>
   )

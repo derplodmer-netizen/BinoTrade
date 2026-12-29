@@ -26,6 +26,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Sequence
 
 from . import indicators as ta
+from .narrative import explain, read_chart
 
 STRATEGY = "trend_confluence_v1"
 HTF_MIN = 60
@@ -121,9 +122,9 @@ def analyze_option(symbol: str, htf: Sequence, ltf: Sequence, expiry_sec: int, n
     # risk factors: shown to the user, each lowers the strength
     risks: list[str] = []
     if up and r > 72:
-        risks.append(f"RSI {r:.0f}: рынок перекуплен")
+        risks.append(f"RSI {r:.0f} — рынок перекуплен")
     if not up and r < 28:
-        risks.append(f"RSI {r:.0f}: рынок перепродан")
+        risks.append(f"RSI {r:.0f} — рынок перепродан")
     res, sup = ta.swing_levels(hh, hl, 3)
     level = ta.nearest_above(res, price) if up else ta.nearest_below(sup, price)
     room = abs(level - price) / a if level is not None else None
@@ -145,15 +146,12 @@ def analyze_option(symbol: str, htf: Sequence, ltf: Sequence, expiry_sec: int, n
         risk = "HIGH"
 
     n_agree = sum(agree.values())
-    side = "вверх (UP)" if up else "вниз (DOWN)"
-    lvl_txt = (f"ближайший уровень {_fmt(level)} в {room:.1f} ATR" if level is not None
-               else "ближайших уровней в окне нет")
-    basis = (f"1m: EMA20 {'выше' if e20 > e50 else 'ниже'} EMA50, MACD-гистограмма {_fmt(m.hist)}; "
-             f"ATR {vol * 100:.3f}%/мин; {lvl_txt}. {tf_label.split('/')[-1]}: EMA8 "
-             f"{'выше' if e8 > e21 else 'ниже'} EMA21, RSI {r:.0f}."
-             + (f" Риски: {'; '.join(risks)}." if risks else ""))
-    summary = (f"{symbol}: {n_agree} из {len(votes)} индикаторов за движение {side}, сила {strength}/100. "
-               f"Индикаторы описывают прошлое движение и не гарантируют результат.")
+    mins = max(1, round(expiry_sec / 60))
+    basis = explain(symbol, up, read_chart(htf, a), tf="1m", ema_with=agree["ema_trend_1m"],
+                    macd_with=agree["macd_side"], macd_growing=growing, rsi=r, risks=risks,
+                    plan=f"Поэтому берём сделку {'вверх' if up else 'вниз'} на {mins} мин")
+    summary = (f"Сигнал {'вверх' if up else 'вниз'}, сила {strength}/100: {n_agree} из {len(votes)} подтверждений "
+               f"в одну сторону. Анализ описывает прошлое движение и не гарантирует результат.")
     return OptionSignal(
         symbol=symbol, direction=direction, price=price, quote_ts_ms=int(ltf[-1].t), expiry_sec=expiry_sec,
         timeframe=tf_label, risk=risk, strength=strength, basis=basis, summary=summary,

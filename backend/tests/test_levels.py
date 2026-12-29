@@ -14,15 +14,18 @@ def _up():
 
 def test_long_signal_has_levels_on_the_right_sides():
     htf, ltf = _up()
-    s = analyze_levels("BTC", htf, ltf, NOW, "15m", max_age_ms=180_000, market="futures")
+    s = analyze_levels("BTC", htf, ltf, NOW, "intraday", max_age_ms=180_000, market="futures")
     assert not isinstance(s, NoSignal), getattr(s, "reasons", None)
     assert s.direction == "long" and s.stop_loss < s.entry < s.take_profit
-    assert s.timeframe == "5m/1m" and "LONG" in s.summary
+    assert (s.take_profit - s.entry) >= 1.2 * (s.entry - s.stop_loss) - 1e-9
+    assert s.timeframe == "15m/5m" and "LONG" in s.summary
+    assert 30 <= s.eta_min <= 300
+    assert "Структура восходящая" in s.basis and "на повышение" in s.basis
 
 
 def test_stale_quotes_give_no_signal():
     htf, ltf = _up()
-    assert isinstance(analyze_levels("BTC", htf, ltf, NOW + 600_000, "15m", max_age_ms=180_000, market="futures"), NoSignal)
+    assert isinstance(analyze_levels("BTC", htf, ltf, NOW + 600_000, "intraday", max_age_ms=180_000, market="futures"), NoSignal)
 
 
 def _bar(t, o, h, l, c):  # noqa: E741
@@ -43,3 +46,21 @@ def test_grading_waits_then_exits_on_time():
     ks = [_bar(i * 60_000, 100, 100.5, 99.5, 100.2) for i in range(5)]
     assert grade_levels("long", 100, 98, 102, ks, 0, 300_000, 60_000) == ("WIN", 100.2)
     assert grade_levels("long", 100, 98, 102, ks[:3], 0, 300_000, 60_000) is None
+
+
+def test_imbalance_and_structure_read():
+    from app.trading.narrative import read_chart
+    ks = [_bar(i * 60_000, 100 - i, 100.5 - i, 99 - i, 99.2 - i) for i in range(10)]
+    # a strong drop: candle 11 leaves a gap between candle 10's low and candle 12's high
+    ks += [_bar(600_000, 90, 90.3, 89.5, 89.6), _bar(660_000, 89.6, 89.7, 86, 86.2), _bar(720_000, 86.2, 87.5, 85, 85.5)]
+    r = read_chart(ks, atr=1.0)
+    assert r.gap_above is not None and r.gap_above.lo == 87.5 and r.gap_above.hi == 89.5
+    assert r.broke == "down" or r.structure in ("down", "range")
+
+
+def test_futures_feed_symbol_split():
+    import pytest
+    pytest.importorskip("httpx")
+    from app.brokers.bybit import candidates, split
+    assert split("1000PEPE") == ("PEPE", 1000) and split("btc") == ("BTC", 1)
+    assert candidates("1000PEPE") == ["1000PEPEUSDT", "PEPE1000USDT"]

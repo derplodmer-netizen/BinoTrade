@@ -1,4 +1,5 @@
-// FUTURES and FOREX: pair list, chart and a signal with entry, stop-loss, take-profit and a horizon.
+// FUTURES and FOREX: pair list, chart and a signal with entry, stop-loss and take-profit. No horizon to pick: the
+// engine chooses the setup and the trade runs until the take-profit or the stop-loss.
 // The user opens the position on Binodex himself; the result is graded on the same quotes after the fact.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDownRight, ArrowUpRight, ChevronDown, ChevronLeft, ExternalLink, Radar, RefreshCw, Search } from 'lucide-react'
@@ -6,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { CandleChart, type CandleRow } from '../components/Chart'
 import { ResultMark } from '../components/SignalPanel'
+import { thinkThen, ThinkingCard } from '../components/Thinking'
 import { Badge, Button, Card, ErrorState, Input, Loading, Notice, SectionTitle } from '../components/ui'
 import { api, errorText } from '../lib/api'
 import { price, RISK_LABEL } from '../lib/format'
@@ -17,7 +19,7 @@ type Market = 'futures' | 'forex'
 type Pair = { asset_id: number; symbol: string; type?: string; open: boolean; max_leverage?: number | null }
 type LSignal = {
   id: string; market: Market; asset_id: number; symbol: string; direction: 'long' | 'short'; entry: string; stop_loss: string; take_profit: string
-  horizon: '15m' | '1h'; timeframe: string; risk: 'LOW' | 'MEDIUM' | 'HIGH'; strength: number | null; basis: string; summary: string
+  horizon?: string | null; profile?: 'intraday' | 'swing' | null; eta_min?: number | null; timeframe: string; risk: 'LOW' | 'MEDIUM' | 'HIGH'; strength: number | null; basis: string; summary: string
   created_at: string; close_at: string; result: 'WIN' | 'LOSS' | 'DRAW' | null; close_price: number | null
   exit_reason: 'tp' | 'sl' | 'time' | null; link: string | null; forex?: ForexSpec | null; futures?: FuturesSpec | null
 }
@@ -37,7 +39,15 @@ const plural = (n: number) => {
   const d = n % 10, h = n % 100
   return `${n} ${d === 1 && h !== 11 ? 'пара' : d >= 2 && d <= 4 && (h < 12 || h > 14) ? 'пары' : 'пар'}`
 }
-const HORIZON_LABEL = { '15m': '15 минут', '1h': '1 час' } as const
+const STEPS: Record<Market, string[]> = {
+  futures: ['Загружаем котировки 5m, 15m и 1h', 'Определяем структуру рынка', 'Ищем имбалансы и уровни', 'Сверяем импульс и средние', 'Ставим стоп и тейк'],
+  forex: ['Загружаем котировки 5m, 15m и 1h', 'Определяем структуру рынка', 'Ищем имбалансы и уровни', 'Сверяем импульс и средние', 'Считаем стоп и тейк в пунктах'],
+}
+
+function eta(min: number) {
+  const h = Math.floor(min / 60), m = min % 60
+  return h ? `${h} ч${m ? ` ${m} мин` : ''}` : `${m} мин`
+}
 
 function Row({ k, v, cls = '' }: { k: string; v: string; cls?: string }) {
   return (
@@ -196,7 +206,7 @@ function FuturesCalc({ sig, f }: { sig: LSignal; f: FuturesSpec }) {
 }
 
 function Ticket({ sig, market, onRepeat, repeating }: { sig: LSignal; market: Market; onRepeat: () => void; repeating: boolean }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(true)
   const long = sig.direction === 'long'
   const m = META[market]
   const res = sig.result
@@ -215,7 +225,7 @@ function Ticket({ sig, market, onRepeat, repeating }: { sig: LSignal; market: Ma
           </div>
           <div>
             <div className={`text-[34px] font-bold leading-none tracking-[-0.02em] ${long ? 'text-profit' : 'text-loss'}`}>{long ? m.up : m.down}</div>
-            <div className="mt-1.5 text-[13px] text-muted">горизонт {HORIZON_LABEL[sig.horizon]}{sig.strength ? `, сила ${sig.strength}/100` : ''}</div>
+            <div className="mt-1.5 text-[13px] text-muted">до тейка или стопа{sig.strength ? `, сила ${sig.strength}/100` : ''}</div>
           </div>
         </div>
 
@@ -228,20 +238,19 @@ function Ticket({ sig, market, onRepeat, repeating }: { sig: LSignal; market: Ma
             {res !== 'DRAW' && <ResultMark win={res === 'WIN'} />}
             <div className="relative mt-3 text-[24px] font-bold">{res === 'WIN' ? 'Сигнал в плюс' : res === 'LOSS' ? 'Сигнал в минус' : 'Без изменений'}</div>
             <div className="relative mt-1 text-[13px] font-medium opacity-80">
-              {sig.exit_reason === 'tp' ? 'цена дошла до тейка' : sig.exit_reason === 'sl' ? 'цена дошла до стопа' : 'закрытие по времени'} · {price(sig.close_price)}
+              {sig.exit_reason === 'tp' ? 'цена дошла до тейка' : sig.exit_reason === 'sl' ? 'цена дошла до стопа' : 'закрыто по времени: ни тейк, ни стоп не сработали за сутки'} · {price(sig.close_price)}
             </div>
             <Button full variant="secondary" className="relative mt-4" onClick={onRepeat} loading={repeating}>
               <RefreshCw className="h-4 w-4" /> Повторный анализ
             </Button>
           </div>
         )}
-        {!res && <Notice>Сигнал в работе: проверяем, что цена тронет первой — тейк или стоп. Результат появится здесь.</Notice>}
 
         <div className="divide-y divide-white/[0.06] border-y border-white/[0.06]">
           <Row k="Вход" v={price(sig.entry)} cls="text-accent" />
           <Row k="Тейк-профит" v={`${price(sig.take_profit)}  (${pct(sig.entry, sig.take_profit)})`} cls="text-profit" />
           <Row k="Стоп-лосс" v={`${price(sig.stop_loss)}  (${pct(sig.entry, sig.stop_loss)})`} cls="text-loss" />
-          <Row k="Держать до" v={new Date(sig.close_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })} />
+          {sig.eta_min ? <Row k="Ориентир по времени" v={`≈ ${eta(sig.eta_min)}`} /> : null}
         </div>
 
         {market === 'forex' && sig.forex && !res && <PositionCalc sig={sig} f={sig.forex} />}
@@ -252,8 +261,8 @@ function Ticket({ sig, market, onRepeat, repeating }: { sig: LSignal; market: Ma
         </button>
         {open && (
           <div className="space-y-2 rounded-xl bg-white/[0.04] p-3 text-[12.5px] leading-relaxed text-muted">
-            <p className="text-ink/85">{sig.summary}</p>
-            <p>{sig.basis}</p>
+            <p className="text-ink/85">{sig.basis}</p>
+            <p>{sig.summary}</p>
           </div>
         )}
       </div>
@@ -270,7 +279,6 @@ export default function LevelsPage() {
   const qc = useQueryClient()
   const showToast = useApp((s) => s.showToast)
   const [assetId, setAssetId] = useState<number | null>(null)
-  const [horizon, setHorizon] = useState<'15m' | '1h'>('15m')
   const [filter, setFilter] = useState('')
   const [resp, setResp] = useState<Resp | null>(null)
   useEffect(() => { setAssetId(null); setResp(null) }, [market])
@@ -278,14 +286,15 @@ export default function LevelsPage() {
   const list = useQuery({ queryKey: ['levels-pairs', market], queryFn: () => api<{ items: Pair[] }>(`/markets/${market}/pairs`) })
   const pairs = useMemo(() => (list.data?.items ?? []).filter((p) => p.symbol.toLowerCase().includes(filter.trim().toLowerCase())), [list.data, filter])
   const chartPair = resp?.signal?.asset_id ?? assetId
+  const chartTf = resp?.signal?.profile === 'swing' ? '15m' : '5m'
   const chart = useQuery({
-    queryKey: ['levels-candles', market, chartPair, horizon], enabled: chartPair != null,
-    queryFn: () => api<{ candles: CandleRow[] }>(`/markets/${market}/candles?asset_id=${chartPair}&tf=${horizon === '15m' ? '1m' : '5m'}`),
+    queryKey: ['levels-candles', market, chartPair, chartTf], enabled: chartPair != null,
+    queryFn: () => api<{ candles: CandleRow[] }>(`/markets/${market}/candles?asset_id=${chartPair}&tf=${chartTf}`),
     refetchInterval: 30_000,
   })
 
   const request = useMutation({
-    mutationFn: () => api<Resp>('/signals/levels', { body: { market, asset_id: assetId, horizon } }),
+    mutationFn: () => thinkThen(() => api<Resp>('/signals/levels', { body: { market, asset_id: assetId } })),
     onSuccess: (d) => { setResp(d); if (d.signal) { haptic('medium'); qc.invalidateQueries({ queryKey: ['me'] }) } },
     onError: (e) => showToast(errorText(e), 'error'),
   })
@@ -360,24 +369,15 @@ export default function LevelsPage() {
         </div>
       )}
 
-      <SectionTitle>Горизонт сделки</SectionTitle>
-      <div className="grid grid-cols-2 gap-2">
-        {(['15m', '1h'] as const).map((h) => (
-          <button key={h} onClick={() => setHorizon(h)}
-            className={`h-11 rounded-xl text-[15px] font-semibold transition-colors ${horizon === h
-              ? 'bg-accent-soft text-accent shadow-[inset_0_0_0_1px_rgba(201,168,106,0.7)]'
-              : 'bg-card text-ink/75 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]'}`}>{HORIZON_LABEL[h]}</button>
-        ))}
-      </div>
-
       <SectionTitle>Сигнал</SectionTitle>
       <Button full variant={sig && !sig.result ? 'secondary' : 'primary'} onClick={() => request.mutate()} loading={request.isPending}
         disabled={Boolean(sig && !sig.result)}>
-        <Radar className="h-4 w-4" /> {sig && !sig.result ? 'Сигнал в работе' : sig ? 'Следующий сигнал' : 'Получить сигнал'}
+        {!request.isPending && <Radar className="h-4 w-4" />} {request.isPending ? 'Анализируем…' : sig && !sig.result ? 'Сигнал в работе' : sig ? 'Следующий сигнал' : 'Получить сигнал'}
       </Button>
       <div className="text-center text-[12px] text-muted">{cost > 0 ? `Сигнал — ${cost} ток., если сигнала нет — бесплатно` : 'Сигналы бесплатные'}</div>
 
-      {resp && !sig && (
+      {request.isPending && <ThinkingCard steps={STEPS[market]} />}
+      {!request.isPending && resp && !sig && (
         <Card>
           <div className="text-[15px] font-bold">Сейчас уверенного сигнала нет</div>
           <div className="mt-1 text-[13px] text-muted">Попробуй позже или выбери другую пару.</div>
@@ -386,7 +386,7 @@ export default function LevelsPage() {
           </ul>
         </Card>
       )}
-      {sig && <Ticket sig={sig} market={market} onRepeat={() => request.mutate()} repeating={request.isPending} />}
+      {sig && !request.isPending && <Ticket sig={sig} market={market} onRepeat={() => request.mutate()} repeating={request.isPending} />}
       <p className="px-1 text-center text-[11px] text-muted">
         {market === 'futures' ? 'Торговля с плечом может быстро привести к потере всей маржи. ' : ''}Сигналы строятся по индикаторам прошлого движения и не гарантируют результат.
       </p>

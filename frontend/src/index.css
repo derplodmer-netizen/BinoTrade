@@ -29,7 +29,13 @@ input[type='number']::-webkit-inner-spin-button { -webkit-appearance: none; }
 .ticker { animation: ticker 70s linear infinite; }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .rise { animation: rise .35s cubic-bezier(.2,.7,.2,1) both; }
-@media (prefers-reduced-motion: reduce) { .ticker, .rise { animation: none; } }
+@keyframes sweep { to { transform: rotate(360deg); } }
+.radar-sweep { background: conic-gradient(from 0deg, rgba(201,168,106,0) 0deg, rgba(201,168,106,0) 280deg, rgba(201,168,106,0.55) 360deg); animation: sweep 2.2s linear infinite; }
+@keyframes blip { 0%, 60% { opacity: 0; } 70% { opacity: 1; } 100% { opacity: 0; } }
+.radar-blip { animation: blip 2.2s linear infinite; box-shadow: 0 0 8px rgba(201,168,106,0.9); }
+@keyframes pulse-dot { 50% { transform: scale(1.6); opacity: .5; } }
+.pulse-dot { animation: pulse-dot 1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .ticker, .rise, .radar-sweep, .radar-blip, .pulse-dot { animation: none; } }
 
 .prose-lesson h1, .prose-lesson h2, .prose-lesson h3 { font-weight: 700; margin: 1.2em 0 0.4em; font-size: 1.1rem; }
 .prose-lesson p { margin: 0.7em 0; line-height: 1.65; color: #D6D8DC; }
