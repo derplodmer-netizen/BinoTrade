@@ -1,7 +1,7 @@
 // Signal Mode = signal only: direction, entry window and close time. The user opens the trade on Binodex by hand;
 // after the close the server grades the signal on the broker's own candles (WIN / LOSS / DRAW).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDownRight, ArrowUpRight, ChevronDown, ExternalLink, Radar, RefreshCw } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, ExternalLink, Radar, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, errorText } from '../lib/api'
 import { expiryLabel, price, RISK_LABEL } from '../lib/format'
@@ -86,7 +86,6 @@ function Row({ k, v, cls = '' }: { k: string; v: string; cls?: string }) {
 }
 
 function Ticket({ sig, now, receivedAt, onRepeat, repeating }: { sig: Signal; now: number; receivedAt: number; onRepeat: () => void; repeating: boolean }) {
-  const [open, setOpen] = useState(true)
   const up = sig.direction === 'up'
   const { start: t0, enterBy, closeAt } = timeline(sig, receivedAt)
   const phase = sig.result ? 'done' : now < enterBy ? 'entry' : now < closeAt ? 'running' : 'grading'
@@ -151,15 +150,6 @@ function Ticket({ sig, now, receivedAt, onRepeat, repeating }: { sig: Signal; no
       )}
       {phase === 'running' && <p className="text-center text-[12.5px] text-muted">Не успел войти? Пропусти этот сигнал и возьми следующий.</p>}
 
-      <button onClick={() => setOpen(!open)} className="flex items-center gap-1 text-[12.5px] font-semibold text-accent">
-        Почему этот сигнал <ChevronDown className={`h-4 w-4 transition ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && (
-        <div className="space-y-2 rounded-xl bg-white/[0.04] p-3 text-[12.5px] leading-relaxed text-muted">
-          <p className="text-ink/85">{sig.basis}</p>
-          <p>{sig.summary}</p>
-        </div>
-      )}
       </div>
     </Card>
   )
