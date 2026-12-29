@@ -2,7 +2,7 @@
 // engine chooses the setup and the trade runs until the take-profit or the stop-loss.
 // The user opens the position on Binodex himself; the result is graded on the same quotes after the fact.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDownRight, ArrowUpRight, ChevronDown, ChevronLeft, ExternalLink, Radar, RefreshCw, Search } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, ChevronLeft, ExternalLink, Radar, RefreshCw, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { CandleChart, type CandleRow } from '../components/Chart'
@@ -206,7 +206,6 @@ function FuturesCalc({ sig, f }: { sig: LSignal; f: FuturesSpec }) {
 }
 
 function Ticket({ sig, market, onRepeat, repeating }: { sig: LSignal; market: Market; onRepeat: () => void; repeating: boolean }) {
-  const [open, setOpen] = useState(true)
   const long = sig.direction === 'long'
   const m = META[market]
   const res = sig.result
@@ -256,15 +255,6 @@ function Ticket({ sig, market, onRepeat, repeating }: { sig: LSignal; market: Ma
         {market === 'forex' && sig.forex && !res && <PositionCalc sig={sig} f={sig.forex} />}
         {market === 'futures' && sig.futures && !res && <FuturesCalc sig={sig} f={sig.futures} />}
         {!res && sig.link && <Button full onClick={() => openExternal(sig.link!)}><ExternalLink className="h-4 w-4" /> Открыть Binodex</Button>}
-        <button onClick={() => setOpen(!open)} className="flex items-center gap-1 text-[12.5px] font-semibold text-accent">
-          Почему этот сигнал <ChevronDown className={`h-4 w-4 transition ${open ? 'rotate-180' : ''}`} />
-        </button>
-        {open && (
-          <div className="space-y-2 rounded-xl bg-white/[0.04] p-3 text-[12.5px] leading-relaxed text-muted">
-            <p className="text-ink/85">{sig.basis}</p>
-            <p>{sig.summary}</p>
-          </div>
-        )}
       </div>
     </Card>
   )
