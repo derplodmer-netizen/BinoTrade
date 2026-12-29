@@ -26,12 +26,16 @@ class ScanResult:
 
 
 def filter_assets(assets: list[AssetInfo], *, min_payout: int, expiry_sec: int,
-                  disabled: tuple[str, ...] | set[str] = (), only: list[int] | None = None) -> list[AssetInfo]:
+                  disabled: tuple[str, ...] | set[str] = (), only: list[int] | None = None,
+                  signals: bool = False) -> list[AssetInfo]:
+    """signals=True: official (non-OTC) pairs count too. The bot only trades OTC pairs, but a signal is opened by
+    the user himself, so "not_otc" does not rule a pair out (open / payout / expiry are still checked below)."""
     out = []
     for a in assets:
         if only and a.asset_id not in only:
             continue
-        if str(a.asset_id) in disabled or not a.tradable or not a.open:
+        tradable = a.tradable or (signals and getattr(a, "reason", None) == "not_otc")
+        if str(a.asset_id) in disabled or not tradable or not a.open:
             continue
         if a.payout is None or a.payout < min_payout:
             continue

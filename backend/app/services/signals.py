@@ -89,7 +89,7 @@ async def request_option_signal(c, user_id: int, asset_id: int | None, expiry_se
     except BrokerError as exc:
         raise SignalError("broker_unavailable", f"Каталог инструментов недоступен: {exc}", 503) from exc
     cands = filter_assets(assets, min_payout=eff.min_asset_payout, expiry_sec=expiry_sec,
-                          disabled=eff.disabled_assets, only=[asset_id] if asset_id else None)
+                          disabled=eff.disabled_assets, only=[asset_id] if asset_id else None, signals=True)
     if market == "otc":            # the scanner stays inside the market the user opened on the home screen
         cands = [a for a in cands if a.is_otc]
     elif market == "official":

@@ -64,3 +64,12 @@ def test_futures_feed_symbol_split():
     from app.brokers.bybit import candidates, split
     assert split("1000PEPE") == ("PEPE", 1000) and split("btc") == ("BTC", 1)
     assert candidates("1000PEPE") == ["1000PEPEUSDT", "PEPE1000USDT"]
+
+
+def test_signals_accept_official_pairs_bot_does_not():
+    from app.brokers.base import AssetInfo
+    from app.trading.scanner import filter_assets
+    fin = AssetInfo(asset_id=7, symbol="USD/CAD", type="currency", is_otc=False, payout=92, min_expiry=60,
+                    max_expiry=900, open=True, tradable=False, reason="not_otc")
+    assert filter_assets([fin], min_payout=80, expiry_sec=60) == []
+    assert filter_assets([fin], min_payout=80, expiry_sec=60, signals=True) == [fin]
